@@ -6,6 +6,8 @@ GanadoConecta reúne la gestión de ganado vacuno, sus historiales, el calendari
 
 [Fuente Draw.io, página 1](diagramas/ganadoconecta-c4.drawio) · [Figura histórica](../../img/historico/GanadoConecta_C4_Nivel_1_Contexto.png)
 
+La demostración del Sprint 3 permite a la docente acceder por HTTPS durante la ventana académica autorizada. El equipo administrativo conserva el acceso por túnel SSH. DuckDNS y Let's Encrypt intervienen en DNS y en la emisión del certificado. [Vista de despliegue, página 4](diagramas/ganadoconecta-c4.drawio) · [Guía de demostración](../08-sprint-3/README.md)
+
 | Actor o sistema | Alcance |
 |---|---|
 | ACT01 · Titular y equipo familiar | Cuentas individuales, permisos por ganadería, registros e historiales privados. El alcance sin conexión es parcial. |

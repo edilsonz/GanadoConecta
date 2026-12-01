@@ -1,0 +1,7 @@
+# Perfil exclusivo de la demostración con datos sintéticos.
+services:
+  frontend:
+    restart: "${DEMO_REINICIO_PROXY:-unless-stopped}"
+    volumes:
+      - ./publicacion/demo-http.conf:/etc/nginx/demo-http/limites.conf:ro
+      - ./publicacion/demo-server.conf:/etc/nginx/demo-server/politica.conf:ro

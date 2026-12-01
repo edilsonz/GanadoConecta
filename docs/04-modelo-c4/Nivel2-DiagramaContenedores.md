@@ -6,6 +6,8 @@ Un contenedor C4 representa una aplicación o un almacén. El esquema separa las
 
 [Fuente Draw.io, página 2](diagramas/ganadoconecta-c4.drawio) · [Figura histórica](../../img/historico/GanadoConecta_C4_Nivel_2_Contenedores.png)
 
+El despliegue del Sprint 3 aloja Nginx y React PWA, Spring Boot, PostgreSQL y Redis en la EC2 ARM64. Solo Nginx admite HTTPS durante la ventana académica. La IA queda desactivada en ese entorno. [Vista de despliegue, página 4](diagramas/ganadoconecta-c4.drawio)
+
 | Contenedor o recurso | Responsabilidad vigente |
 |---|---|
 | Aplicación web · React y TypeScript | Interfaz responsiva en español. El Service Worker precacha recursos estáticos. IndexedDB V3 conserva contexto local y operaciones pendientes para los flujos habilitados. |

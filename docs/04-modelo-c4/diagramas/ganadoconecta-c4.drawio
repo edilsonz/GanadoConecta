@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" type="device" compressed="false" pages="3">
+<mxfile host="app.diagrams.net" type="device" compressed="false" pages="4">
   <diagram id="contexto" name="C4 · Nivel 1 · Contexto">
     <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="760" background="#ffffff" math="0" shadow="0">
       <root>
@@ -151,6 +151,40 @@
         <mxCell id="catalogo-fotos" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;html=0;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#4f7364;fontFamily=Arial;fontSize=14;fontColor=#2b4a3e;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.787;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="catalogo" target="archivos"><mxGeometry x="0" relative="1" as="geometry"><mxPoint x="0" y="-9" as="offset"/></mxGeometry></mxCell>
         <mxCell id="pie-linea" value="" style="rounded=0;fillColor=#c9ddd0;strokeColor=none;" vertex="1" connectable="0" parent="1"><mxGeometry x="42" y="743" width="1426" height="1" as="geometry"/></mxCell>
         <mxCell id="pie" value="Relaciones resumidas: los controladores invocan casos de uso. Los adaptadores dependen de contratos del núcleo. El calendario vive en sanidad." style="text;html=0;align=left;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontFamily=Arial;fontSize=15;fontColor=#284239;fontStyle=0;spacing=0;" vertex="1" connectable="0" parent="1"><mxGeometry x="42" y="755.5" width="1426" height="19" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="despliegue-ec2-demo" name="C4 · Despliegue · Sprint 3">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1320" pageHeight="800" background="#ffffff">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="titulo" value="GanadoConecta · Demostración académica del Sprint 3" style="text;html=0;align=left;verticalAlign=middle;fontStyle=1;fontSize=26;fontColor=#173d32;" vertex="1" parent="1"><mxGeometry x="40" y="24" width="1250" height="48" as="geometry"/></mxCell>
+        <mxCell id="ec2" value="Amazon EC2 · Ohio · Ubuntu 24.04 ARM64 · t4g.small" style="swimlane;horizontal=1;startSize=42;html=0;rounded=1;fillColor=#d9ebe0;swimlaneFillColor=#f4faf6;strokeColor=#4d7a63;fontStyle=1;fontSize=17;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="336" y="85" width="715" height="591" as="geometry"/></mxCell>
+        <mxCell id="ingreso" value="SSH · 22/tcp&#xa;Solo IP administrativa /32" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d9ebe0;strokeColor=#48906d;fontSize=15;" vertex="1" parent="ec2"><mxGeometry x="44" y="83" width="219" height="68" as="geometry"/></mxCell>
+        <mxCell id="nginx" value="Nginx · React PWA&#xa;443 temporal · límites por IP" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e8f3eb;strokeColor=#48906d;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="475" y="83" width="213" height="68" as="geometry"/></mxCell>
+        <mxCell id="boot" value="Spring Boot · Monolito modular&#xa;Autenticación y API de negocio" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d9ebe0;strokeColor=#48906d;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="245" y="232" width="250" height="76" as="geometry"/></mxCell>
+        <mxCell id="monitor" value="systemd&#xa;Salud, renovación y respaldos" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff4df;strokeColor=#a38755;fontSize=14;" vertex="1" parent="ec2"><mxGeometry x="30" y="232" width="182" height="76" as="geometry"/></mxCell>
+        <mxCell id="postgres" value="PostgreSQL · Interno&#xa;Datos sintéticos" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e7eef4;strokeColor=#60839a;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="60" y="360" width="219" height="69" as="geometry"/></mxCell>
+        <mxCell id="redis" value="Redis · Interno&#xa;Caché del catálogo" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e7eef4;strokeColor=#60839a;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="465" y="360" width="208" height="69" as="geometry"/></mxCell>
+        <mxCell id="ebs" value="EBS gp3 cifrado · Volúmenes de la demo&#xa;Datos, fotografías y copia local" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#e7eef4;strokeColor=#60839a;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="60" y="488" width="360" height="65" as="geometry"/></mxCell>
+        <mxCell id="ia" value="IA desactivada" style="rounded=1;dashed=1;whiteSpace=wrap;html=0;fillColor=#f0f1ee;strokeColor=#8b938a;fontSize=16;" vertex="1" parent="ec2"><mxGeometry x="465" y="488" width="208" height="65" as="geometry"/></mxCell>
+        <mxCell id="admin" value="Equipo administrativo&#xa;Chrome y túnel SSH" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d9ebe0;strokeColor=#48906d;fontSize=16;" vertex="1" parent="1"><mxGeometry x="40" y="164" width="243" height="82" as="geometry"/></mxCell>
+        <mxCell id="evaluacion" value="Docente y participantes&#xa;Navegador HTTPS durante 72 h" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d9ebe0;strokeColor=#48906d;fontSize=16;" vertex="1" parent="1"><mxGeometry x="40" y="68" width="243" height="62" as="geometry"/></mxCell>
+        <mxCell id="op" value="Destino externo administrado&#xa;Copia OpenPGP" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff4df;strokeColor=#a38755;fontSize=16;" vertex="1" parent="1"><mxGeometry x="40" y="575" width="243" height="78" as="geometry"/></mxCell>
+        <mxCell id="dns" value="DuckDNS&#xa;Registro A y TXT" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff4df;strokeColor=#a38755;fontSize=16;" vertex="1" parent="1"><mxGeometry x="1085" y="128" width="196" height="71" as="geometry"/></mxCell>
+        <mxCell id="acme" value="Let's Encrypt&#xa;Validación DNS-01" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff4df;strokeColor=#a38755;fontSize=16;" vertex="1" parent="1"><mxGeometry x="1085" y="307" width="196" height="71" as="geometry"/></mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;" edge="1" parent="1" source="admin" target="ingreso"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="Reenvío del puerto HTTPS" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;fontSize=14;" edge="1" parent="ec2" source="ingreso" target="nginx"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="/api" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;fontSize=13;" edge="1" parent="ec2" source="nginx" target="boot"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="JDBC" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;fontSize=13;" edge="1" parent="ec2" source="boot" target="postgres"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="Caché" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;fontSize=13;" edge="1" parent="ec2" source="boot" target="redis"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;" edge="1" parent="ec2" source="postgres" target="ebs"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;dashed=1;strokeColor=#a38755;" edge="1" parent="1" source="ebs" target="op"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="Comprueba TXT" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;dashed=1;strokeColor=#a38755;fontSize=13;" edge="1" parent="1" source="acme" target="dns"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="Actualiza A y TXT" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;dashed=1;strokeColor=#a38755;fontSize=13;exitX=1;exitY=0.07;" edge="1" parent="1" source="ec2" target="dns"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="HTTPS con caducidad de red" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#48765d;fontSize=14;entryX=0.5;entryY=0;" edge="1" parent="1" source="evaluacion" target="nginx"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="pie" value="Solo datos sintéticos. Al vencer la excepción se cierra 443 público y se restaura el acceso por túnel SSH." style="text;html=0;align=left;fontSize=15;fontColor=#284239;" vertex="1" parent="1"><mxGeometry x="40" y="700" width="1210" height="32" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>

@@ -1,2 +1,3 @@
 infra/produccion/*.sh text eol=lf
+infra/produccion/publicacion/*.sh text eol=lf
 tests/infra/*.sh text eol=lf
