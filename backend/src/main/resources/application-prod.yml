@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:12}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 3000
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${HTTP_THREADS_MAX:80}
+    max-connections: ${HTTP_CONNECTIONS_MAX:512}
+    accept-count: ${HTTP_ACCEPT_COUNT:100}

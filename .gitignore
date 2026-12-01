@@ -9,6 +9,9 @@
 *.jks
 *.keystore
 fotos-privadas/
+infra/produccion/*.env
+infra/produccion/secretos/
+infra/produccion/respaldos/
 
 # React
 node_modules/
