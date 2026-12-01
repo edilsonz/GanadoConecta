@@ -54,4 +54,25 @@ La imagen oficial PostgreSQL 17.12 Trixie tiene manifiesto `linux/arm64`. La ima
 
 Se examinó también la alternativa oficial `postgres:17.12-alpine3.24` para ARM64, digest `sha256:e5f8ac607c7d44a0da3a42712a3e978b75fb1757e9f3e1488cd0cca4dbec76e9`. PostgreSQL 17.12 ejecutó en `aarch64`, utiliza `libxml2.so.2` y el inventario comprobado contiene `libxml2 2.13.9-r2`. Esa versión es posterior al arreglo upstream de la rama afectada. La consulta dirigida con Trivy 0.76.2 sobre el inventario APK de ese digest devolvió cero coincidencias para ese CVE. El resultado cubre ese aviso y deja pendiente el análisis de otros riesgos del candidato. [Corrección upstream referida por Debian](https://security-tracker.debian.org/tracker/CVE-2026-6653) · [Variantes oficiales de PostgreSQL](https://github.com/docker-library/docs/blob/master/postgres/README.md)
 
-El perfil OCI conserva Trixie. Adoptar Alpine exige restauración lógica y validación de colaciones, orden, índices y compatibilidad de paquetes, además de acordar volver a probar seguridad con la imagen resultante. Para la instancia real, registrar los digests ARM64 definitivos y resolver o aceptar el riesgo residual antes de publicar. [Perfil OCI ARM64](OCI-ARM64.md)
+### Evaluación multicloud del 1 de diciembre de 2026
+
+Se usaron contenedores aislados, una copia sintética de PostgreSQL y fotografías, y Docker Desktop con ARM64 emulado. El Compose de producción conserva PostgreSQL 17.12 Trixie para AMD64 y ARM64.
+
+| Comprobación | Trixie de referencia | Alpine 3.24 en AMD64 y ARM64 |
+| --- | --- | --- |
+| Restauración con el procedimiento de producción | Verifica las sumas y restaura la base y las fotografías. | El cliente de la propia imagen falla en `sha256sum --check --strict` de BusyBox. Con el cliente Trixie, la copia lógica y los archivos se restauran y ambas sumas coinciden. |
+| Datos, índices y extensiones | 2 animales, 2 pesajes, 1 anuncio, 80 índices válidos y la extensión `plpgsql 1.0`. | Coinciden recuentos, huellas de las filas y de las definiciones de índices. Los 80 índices se reconstruyen válidos y la extensión coincide. |
+| Flyway | Las versiones V1–V19 están aplicadas correctamente en la copia. | Coinciden los 19 registros exitosos de Flyway tras la restauración. |
+| Fotografías | El respaldo pasó el control SHA-256. | La foto restaurada conserva el SHA-256 esperado en ambas arquitecturas. |
+| Colación y orden | `en_US.utf8` con glibc 2.41. Para `ORDER BY lower(nombre), nombre COLLATE "C"`, `Águila` precede a `Zulu`. | Conserva el nombre de locale con musl, sin versión de colación reportada. `Zulu` precede a `Águila`. La normalización a minúsculas del conjunto probado y la igualdad del arete `Ñ-01` coinciden. |
+
+El cambio de precedencia afecta a consultas existentes que ordenan nombres de ganaderías y descendencia. Un índice válido puede seguir produciendo un orden distinto. El cambio requeriría una decisión explícita de colación, una solución para las utilidades de respaldo y nuevas pruebas sobre el candidato corregido. [Colaciones de PostgreSQL 17](https://www.postgresql.org/docs/17/collation.html)
+
+Se escanearon las dos imágenes oficiales seleccionadas por digest con Trivy 0.76.2 y la base de vulnerabilidades del 30 de noviembre de 2026 (hora de Lima). En ambas hubo 0 coincidencias para `CVE-2026-6653`, 1 hallazgo crítico y 32 altos. El crítico es `CVE-2025-68121` en la biblioteca estándar de Go 1.24.6 incorporada a `gosu`. Su presencia en el inventario requiere revisión de aplicabilidad antes de considerar esa variante.
+
+| Plataforma | Digest oficial de `postgres:17.12-alpine3.24` |
+| --- | --- |
+| `linux/amd64` | `sha256:e80acae3f1109e8e4533618b594918936f2858c63afc7204c4773148a673add8` |
+| `linux/arm64` | `sha256:e5f8ac607c7d44a0da3a42712a3e978b75fb1757e9f3e1488cd0cca4dbec76e9` |
+
+Para el servidor definitivo, registrar los IDs de las imágenes aprobadas, mantener PostgreSQL en la red privada, limitar el acceso SQL y resolver o aceptar el riesgo residual de Trixie antes de publicar. [Procedimiento EC2](AWS-EC2.md) · [Perfil OCI ARM64](OCI-ARM64.md)

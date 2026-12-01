@@ -4,6 +4,8 @@ El perfil usa una instancia `VM.Standard.A1.Flex` con Ubuntu 24.04 LTS `aarch64`
 
 ## Preparar la instancia cuando esté disponible
 
+Oracle Santiago sigue reportando `Out of capacity`. Mantener pausados los reintentos automáticos de creación y usar la [guía de Amazon EC2](AWS-EC2.md) para evaluar la alternativa. Reanudar la preparación en OCI cuando exista capacidad disponible.
+
 1. Crear la instancia en una subred pública si entregará HTTPS directamente. Restringir SSH TCP 22 al origen administrativo. Abrir TCP 443 público cuando se autorice la salida. Verificar las reglas efectivas del NSG, la lista de seguridad de la subred y el firewall del sistema. Aplicar el procedimiento de Oracle para el firewall de su imagen Ubuntu y conservar sus reglas esenciales. Reservar los puertos de PostgreSQL, Redis y APIs internas a las redes de Compose. [Reglas de OCI](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/securityrules.htm) · [Reglas de las imágenes de plataforma](https://docs.oracle.com/en-us/iaas/Content/Compute/References/images.htm)
 2. Configurar el nombre público y apuntar su registro DNS a la IP pública asignada. Instalar una cadena HTTPS de confianza. Si se usa ACME DNS-01, el cierre puede mantener TCP 80 sin publicar. Preparar secretos y certificados fuera de Git según la [guía de Linux](README.md).
 3. Instalar Docker Engine para Ubuntu, Buildx y Compose v2 desde el repositorio oficial. Confirmar la arquitectura del host antes de compilar. [Instalación oficial de Docker para Ubuntu](https://docs.docker.com/engine/install/ubuntu/)

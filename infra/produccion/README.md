@@ -2,7 +2,7 @@
 
 El entorno está pensado para un servidor Linux con Docker Engine y Compose v2, disco persistente y un nombre DNS con un certificado HTTPS confiable. El único puerto publicado es el del proxy Nginx. El frontend compilado y `/api/` comparten origen. PostgreSQL, Redis, Spring Boot y el servicio de inferencia quedan en redes de Docker. Swagger permanece desactivado.
 
-Para Oracle Cloud Always Free, usar el perfil y el procedimiento de [OCI Ampere ARM64](OCI-ARM64.md).
+Usar la [guía de Amazon EC2 con Ubuntu 24.04 LTS](AWS-EC2.md) o el perfil de [OCI Ampere ARM64](OCI-ARM64.md). Ambos reutilizan el Compose de producción y el procedimiento de recuperación.
 
 ## 1. Preparar el servidor
 
