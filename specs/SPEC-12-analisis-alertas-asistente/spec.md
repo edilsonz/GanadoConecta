@@ -33,6 +33,8 @@ sesión reciben 401 y los accesos ajenos, inexistentes o revocados reciben 403.
 | CA12-04 | Sin motor disponible, la UI informa la indisponibilidad y permite usar análisis y alertas. Las solicitudes fallidas se distinguen de consultas sin datos. |
 | CA12-05 | El asistente local usa hechos autorizados, cita sus registros, informa insuficiencia y mantiene el ámbito y el acceso de solo lectura ante instrucciones del usuario. El corpus de orientación general queda pendiente. |
 
+El animal de una consulta es el seleccionado en la interfaz. Spring Boot comprueba la sesión, ganadería y ficha antes de interpretar el texto. Acepta preguntas reconocibles del tema y del ámbito seleccionados, con referencia implícita o con el nombre de esa ficha. Las consultas sobre otro nombre, las comparaciones de animales y el texto ambiguo devuelven información insuficiente sin citar fuentes ni invocar el modelo. El modelo recibe la pregunta acotada y los hechos autorizados.
+
 Los parámetros inválidos se rechazan con 400. Si falla la base de datos,
 la API devuelve 503. El módulo requiere conexión y no guarda los resultados
 en IndexedDB ni en la caché del service worker.

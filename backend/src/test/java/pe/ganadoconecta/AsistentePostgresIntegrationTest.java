@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -107,6 +107,17 @@ class AsistentePostgresIntegrationTest extends SoporteJwtPostgres {
         verify(motor).inferir(anyString(), anyList());
     }
 
+    @Test void noAtribuyePesosDelAnimalSeleccionadoAOtroNombre() throws Exception {
+        pesos();
+        for (String pregunta : List.of("¿Cuánto pesa Centinela de la otra ganadería?",
+                "¿Cuál fue el último pesaje de Centinela?", "¿Cuánto pesa Centinela?")) {
+            mvc.perform(consulta(ganaderia, animal, "https://127.0.0.1:5173", pregunta).with(csrf().asHeader()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("INSUFICIENTE"))
+                    .andExpect(jsonPath("$.fuentes").isEmpty());
+        }
+        verifyNoInteractions(motor);
+    }
+
     @Test void unaReferenciaInventadaOUnFalloNoSePublicanComoRespuesta() throws Exception {
         pesos();
         when(motor.inferir(anyString(), anyList()))
@@ -176,11 +187,15 @@ class AsistentePostgresIntegrationTest extends SoporteJwtPostgres {
     }
 
     private MockHttpServletRequestBuilder consulta(UUID finca, UUID animalId, String origen) {
+        return consulta(finca, animalId, origen, "¿Cuánto cambió el peso?");
+    }
+
+    private MockHttpServletRequestBuilder consulta(UUID finca, UUID animalId, String origen, String pregunta) {
         return post("/api/v1/ganaderias/" + finca + "/asistente").header("Authorization", token)
                 .header("Origin", origen).contentType("application/json").content("""
-                    {"pregunta":"¿Cuánto cambió el peso?","tema":"PESO","desde":"2026-09-01",
+                    {"pregunta":"%s","tema":"PESO","desde":"2026-09-01",
                      "hasta":"2026-09-30","animalId":"%s"}
-                    """.formatted(animalId));
+                    """.formatted(pregunta, animalId));
     }
 
     private void pesos() {

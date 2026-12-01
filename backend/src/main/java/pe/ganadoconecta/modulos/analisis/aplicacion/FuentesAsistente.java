@@ -40,13 +40,13 @@ public final class FuentesAsistente implements Datos {
         this.agenda = agenda;
     }
 
-    @Override public void autorizar(UUID actor, UUID ganaderia, UUID animal) {
+    @Override public String autorizar(UUID actor, UUID ganaderia, UUID animal) {
         if (animal == null) {
             permisos.autorizar(actor, ganaderia);
-            return;
+            return null;
         }
         try {
-            ficha.ejecutar(actor, new GanaderiaId(ganaderia), new AnimalId(animal));
+            return ficha.ejecutar(actor, new GanaderiaId(ganaderia), new AnimalId(animal)).datos().nombre();
         } catch (AnimalNoEncontradoException e) {
             throw new AccesoGanaderiaDenegadoException();
         }

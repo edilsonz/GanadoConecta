@@ -25,7 +25,7 @@ public final class ConsultarAsistente {
     public record Respuesta(Estado estado, String texto, List<Fuente> fuentes) {}
 
     public interface Datos {
-        void autorizar(UUID actor, UUID ganaderia, UUID animal);
+        String autorizar(UUID actor, UUID ganaderia, UUID animal);
         List<Evidencia> recuperar(UUID actor, UUID ganaderia, UUID animal, Tema tema, Periodo periodo);
     }
 
@@ -55,7 +55,9 @@ public final class ConsultarAsistente {
         String pregunta = validar(solicitud);
         UUID animal = solicitud.animalId();
         var periodo = new Periodo(solicitud.desde(), solicitud.hasta());
-        verificarAcceso(actor, sesion, ganaderia, animal);
+        String nombre = verificarAcceso(actor, sesion, ganaderia, animal);
+        String preguntaAcotada = AlcanceAsistente.acotar(pregunta, solicitud.tema(), nombre);
+        if (preguntaAcotada == null) return INSUFICIENTE;
         if (!concurrencia.tryAcquire()) throw new Ocupado();
         try {
             var evidencias = datos.recuperar(actor, ganaderia, animal, solicitud.tema(), periodo);
@@ -64,16 +66,16 @@ public final class ConsultarAsistente {
             for (Evidencia evidencia : evidencias) porReferencia.put("H" + (porReferencia.size() + 1), evidencia);
             var hechos = porReferencia.entrySet().stream()
                     .map(item -> new Hecho(item.getKey(), item.getValue().tipo(), item.getValue().texto())).toList();
-            return fundamentar(motor.inferir(pregunta, hechos), porReferencia);
+            return fundamentar(motor.inferir(preguntaAcotada, hechos), porReferencia);
         } finally {
             concurrencia.release();
             verificarAcceso(actor, sesion, ganaderia, animal);
         }
     }
 
-    private void verificarAcceso(UUID actor, UUID sesion, UUID ganaderia, UUID animal) {
+    private String verificarAcceso(UUID actor, UUID sesion, UUID ganaderia, UUID animal) {
         if (!sesiones.estaVigente(sesion, actor, reloj.instant())) throw new SesionNoValidaException();
-        datos.autorizar(actor, ganaderia, animal);
+        return datos.autorizar(actor, ganaderia, animal);
     }
 
     private static String validar(Solicitud entrada) {

@@ -1,6 +1,8 @@
 import json
 import os
+from pathlib import Path
 from secrets import token_hex
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -46,6 +48,18 @@ class ApiInternaTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.enviar())[0], 401)
         self.assertEqual((await self.enviar(secreto=self.secreto, cuerpo=b'x' * 8193))[0], 413)
         self.assertEqual((await self.enviar(secreto=self.secreto, cuerpo=b'{}'))[0], 400)
+
+    async def test_usa_secreto_montado_y_salud_sin_depender_de_ollama(self):
+        with TemporaryDirectory() as temporal:
+            archivo = Path(temporal, 'credencial')
+            archivo.write_text(self.secreto + '\n', encoding='utf-8')
+            with patch.dict(os.environ, {'GANADOCONECTA_IA_SECRETO_FILE': str(archivo),
+                                         'GANADOCONECTA_IA_SECRETO': ''}):
+                self.app = crear_app()
+            self.assertEqual((await self.enviar(secreto=self.secreto, cuerpo=b'{}'))[0], 400)
+            with patch('ganadoconecta_ia.api.MotorOllama.inferir', side_effect=MotorNoDisponible) as motor:
+                self.assertEqual(await self.enviar('/interno/health', metodo='GET'), (200, {'status': 'UP'}))
+                motor.assert_not_called()
 
     async def test_acepta_una_seleccion_del_adaptador_y_distingue_indisponibilidad(self):
         cuerpo = b'{"pregunta":"Consulta de prueba","hechos":[{"id":"H1","tipo":"ULTIMO_PESAJE","texto":"Dato sintetico"}]}'

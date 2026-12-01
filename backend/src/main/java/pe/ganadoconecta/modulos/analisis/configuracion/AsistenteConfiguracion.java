@@ -22,10 +22,11 @@ import pe.ganadoconecta.modulos.sanidad.aplicacion.ListarHistorialSanitario;
 @Profile("postgres")
 class AsistenteConfiguracion {
     @Bean Motor motorAsistente(ObjectMapper json, @Value("${GANADOCONECTA_IA_ACTIVA:false}") boolean activa,
+            @Value("${GANADOCONECTA_IA_HOST:127.0.0.1}") String host,
             @Value("${GANADOCONECTA_IA_PUERTO:18081}") int puerto,
             @Value("${GANADOCONECTA_IA_SECRETO:}") String secreto) {
         if (!activa) return (pregunta, hechos) -> { throw new ConsultarAsistente.Indisponible(); };
-        return new MotorAsistenteLocal(puerto, secreto, json);
+        return new MotorAsistenteLocal(host, puerto, secreto, json);
     }
 
     @Bean ConsultarAsistente consultarAsistente(Motor motor, RepositorioSesiones sesiones, Clock reloj,

@@ -1,5 +1,7 @@
 from hmac import compare_digest
 import os
+from pathlib import Path
+import re
 from threading import Lock
 
 from fastapi import FastAPI, Request
@@ -24,8 +26,10 @@ _ERRORES = {
 
 
 def crear_app() -> FastAPI:
-    secreto = os.environ.get('GANADOCONECTA_IA_SECRETO', '').encode()
-    if len(secreto) < 32:
+    ruta_secreto = os.environ.get('GANADOCONECTA_IA_SECRETO_FILE')
+    secreto = (Path(ruta_secreto).read_text(encoding='utf-8').strip() if ruta_secreto
+               else os.environ.get('GANADOCONECTA_IA_SECRETO', '')).encode()
+    if not re.fullmatch(rb'[A-Za-z0-9_-]{32,128}', secreto):
         raise RuntimeError('Configura el secreto interno de IA')
     puerto = int(os.environ.get('GANADOCONECTA_OLLAMA_PUERTO', '11439'))
     plazo = float(os.environ.get('GANADOCONECTA_OLLAMA_PLAZO', '25'))
@@ -36,6 +40,10 @@ def crear_app() -> FastAPI:
                   docs_url=None, redoc_url=None, openapi_url=None)
     motor = MotorOllama(puerto, plazo)
     ocupado = Lock()
+
+    @app.get('/interno/health', include_in_schema=False)
+    async def salud():
+        return respuesta(200, {'status': 'UP'})
 
     @app.post('/interno/v1/inferir', summary='Seleccionar referencias autorizadas',
               response_model=Seleccion,

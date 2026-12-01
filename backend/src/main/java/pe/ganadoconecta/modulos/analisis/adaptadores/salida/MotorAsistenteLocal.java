@@ -24,10 +24,15 @@ public final class MotorAsistenteLocal implements Motor {
     private final ObjectMapper json;
 
     public MotorAsistenteLocal(int puerto, String secreto, ObjectMapper json) {
-        if (puerto < 1 || puerto > 65535 || !secreto.matches("[A-Za-z0-9_-]{32,128}")) {
+        this("127.0.0.1", puerto, secreto, json);
+    }
+
+    public MotorAsistenteLocal(String host, int puerto, String secreto, ObjectMapper json) {
+        if (!("127.0.0.1".equals(host) || "ollama".equals(host))
+                || puerto < 1 || puerto > 65535 || !secreto.matches("[A-Za-z0-9_-]{32,128}")) {
             throw new IllegalArgumentException("Configuración interna del asistente inválida");
         }
-        this.uri = URI.create("http://127.0.0.1:" + puerto + "/interno/v1/inferir");
+        this.uri = URI.create("http://" + host + ":" + puerto + "/interno/v1/inferir");
         this.secreto = secreto;
         this.json = json;
     }

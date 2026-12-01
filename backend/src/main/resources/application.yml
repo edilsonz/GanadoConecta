@@ -5,9 +5,12 @@ spring:
     name: ganadoconecta
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
-  jackson:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+  jackson2:
     deserialization:
       fail-on-unknown-properties: true
   data:
@@ -39,16 +42,19 @@ management:
     redis:
       enabled: false
   endpoints:
-    enabled-by-default: false
+    access:
+      default: none
     web:
       base-path: /api
       exposure:
         include: health
   endpoint:
     health:
-      enabled: true
+      access: read-only
       show-details: never
       show-components: never
+      probes:
+        enabled: false
 logging:
   level:
     root: INFO
