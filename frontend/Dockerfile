@@ -1,4 +1,4 @@
-FROM node:22.19.0-bookworm-slim AS build
+FROM --platform=$BUILDPLATFORM node:22.19.0-bookworm-slim AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci

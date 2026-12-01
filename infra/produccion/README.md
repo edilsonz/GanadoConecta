@@ -2,6 +2,8 @@
 
 El entorno está pensado para un servidor Linux con Docker Engine y Compose v2, disco persistente y un nombre DNS con un certificado HTTPS confiable. El único puerto publicado es el del proxy Nginx. El frontend compilado y `/api/` comparten origen. PostgreSQL, Redis, Spring Boot y el servicio de inferencia quedan en redes de Docker. Swagger permanece desactivado.
 
+Para Oracle Cloud Always Free, usar el perfil y el procedimiento de [OCI Ampere ARM64](OCI-ARM64.md).
+
 ## 1. Preparar el servidor
 
 - Punto de partida para una instalación piloto sin IA: 4 vCPU, 4 GiB de RAM y 30 GiB de SSD, más el espacio para fotos y copias. Con Qwen3, partir de 8 vCPU, 12 GiB de RAM y 50 GiB de SSD. Son estimaciones de dimensionamiento, sujetas a un ensayo con los datos, la concurrencia y el hardware del destino.

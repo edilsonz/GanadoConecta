@@ -2,6 +2,8 @@
 
 PostgreSQL y los archivos de fotografías constituyen un conjunto. Redis se reconstruye a partir de PostgreSQL. El volumen de modelos es reproducible con el identificador documentado en la [guía de despliegue](README.md). Custodiar los secretos JWT, TLS, base de datos y Redis por separado. Definir RPO y RTO con el responsable del despliegue y medirlos en el tamaño real de la base.
 
+En OCI ejecutar `operar.sh` y Compose con los dos archivos del [perfil ARM64](OCI-ARM64.md). Pasar a ARM64 mediante respaldo lógico y restauración, conservando los volúmenes de origen.
+
 ## Respaldo consistente
 
 Programar una ventana de mantenimiento. Dejar PostgreSQL activo y suspender escritores ajenos a la aplicación durante el respaldo. Verificar espacio y acceso al directorio de copias. Ejecutar desde el repositorio:

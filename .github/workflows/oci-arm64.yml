@@ -1,0 +1,33 @@
+name: Empaquetado OCI ARM64
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/oci-arm64.yml'
+      - 'infra/produccion/**'
+      - 'tests/infra/oci-arm64.sh'
+      - 'backend/**'
+      - 'frontend/**'
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/oci-arm64.yml'
+      - 'infra/produccion/**'
+      - 'tests/infra/oci-arm64.sh'
+      - 'backend/**'
+      - 'frontend/**'
+
+permissions:
+  contents: read
+
+jobs:
+  oci-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Arranque aislado en ARM64
+        run: |
+          test "$(uname -m)" = aarch64
+          bash tests/infra/oci-arm64.sh

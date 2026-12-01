@@ -13,7 +13,12 @@ nombre=$4
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 test -f "$env_file"
 
-dc() { docker compose --env-file "$env_file" -f "$base/compose.yaml" -p "$proyecto" "$@"; }
+dc() {
+    if [ -z "${COMPOSE_FILE:-}" ]; then
+        set -- -f "$base/compose.yaml" "$@"
+    fi
+    docker compose --env-file "$env_file" -p "$proyecto" "$@"
+}
 
 case "$accion" in
     guardar)
