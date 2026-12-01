@@ -42,10 +42,14 @@ dc() {
 }
 terminar() {
     estado=$?
-    if (( estado != 0 )); then dc ps --all >&2 || true; fi
+    if (( estado != 0 )); then
+        printf 'Falló la comprobación ARM64: %s\n' "$comprobacion" >&2
+        dc ps --all >&2 || true
+    fi
     dc stop >/dev/null 2>&1 || true
     exit "$estado"
 }
+comprobacion='configuración, compilación y arranque'
 trap terminar EXIT
 
 dc --profile ia --profile operacion config --quiet
@@ -53,27 +57,44 @@ dc build frontend backend postgres redis
 dc up -d --wait --wait-timeout 420 --no-build --pull never postgres redis backend frontend
 
 for servicio in frontend backend postgres redis; do
+    comprobacion="arquitectura de $servicio"
     imagen=$(docker inspect --format '{{.Image}}' "$(dc ps -q "$servicio")")
     test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$imagen")" = linux/arm64
 done
+comprobacion='servicios activos sin IA'
 activos=$(dc ps --status running --services | sort)
 test "$activos" = $'backend\nfrontend\npostgres\nredis'
 
 https() { dc exec -T frontend curl --fail --silent --show-error --max-time 10 \
     --cacert /run/secrets/tls_cert "https://127.0.0.1/$1"; }
-https api/health | grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"'
-https manifest.webmanifest | grep -Fq GanadoConecta
+comprobacion='salud HTTP de Spring Boot a través de HTTPS'
+salud=$(https api/health)
+grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' <<<"$salud"
+comprobacion='manifest PWA servido por HTTPS'
+manifest=$(https manifest.webmanifest)
+grep -Eq '"name"[[:space:]]*:[[:space:]]*"GanadoConecta"' <<<"$manifest"
+comprobacion='Service Worker generado y servido por HTTPS'
 worker=$(https sw.js)
-test -n "$worker"
+grep -Fq precacheAndRoute <<<"$worker"
 
 psql() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ganadoconecta "$@"; }
+comprobacion='migraciones Flyway V1–V19'
 test "$(psql -c 'SELECT count(*) FROM flyway_schema_history WHERE NOT success')" = 0
 test "$(psql -c "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','19')")" = 2
+comprobacion='rol PostgreSQL sin privilegio de superusuario'
 test "$(psql -c "SELECT rolsuper FROM pg_roles WHERE rolname='ganadoconecta_app'")" = f
 
+comprobacion='conexión autenticada a Redis'
 test "$(dc exec -T redis sh -ec 'REDISCLI_AUTH=$(cat /run/secrets/redis_password) redis-cli ping')" = PONG
-https api/v1/catalogo >/dev/null
-keys=$(dc exec -T redis sh -ec 'REDISCLI_AUTH=$(cat /run/secrets/redis_password) redis-cli --scan --pattern "gc:catalogo:publico:v1:*"')
+comprobacion='escritura de la API pública en la caché Redis'
+keys=
+for intento in {1..6}; do
+    https api/v1/catalogo >/dev/null
+    keys=$(dc exec -T redis sh -ec 'REDISCLI_AUTH=$(cat /run/secrets/redis_password) redis-cli --scan --pattern "gc:catalogo:publico:v1:*"')
+    if [[ -n "$keys" ]]; then break; fi
+    # El adaptador espera dos segundos tras un fallo de conexión.
+    sleep 2
+done
 test -n "$keys"
 
 printf '%s\n' 'ARM64: HTTPS, PWA, Flyway y caché Redis autenticada verificados.'
