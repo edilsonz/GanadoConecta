@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiStatus } from './ApiStatus'
 import { AccesoCuenta } from '../features/cuenta/AccesoCuenta'
 import { GanaderiasPanel } from '../features/ganaderias/GanaderiasPanel'
@@ -10,8 +10,9 @@ import { consultarPermisoAdministrativo } from '../features/administracion/admin
 import type { SesionActiva } from '../features/cuenta/sesionApi'
 import { bloquearContextosOfflineUsuario } from '../offline/registroAnimalesOffline'
 import marca from '../assets/marca/ganadoconecta-marca.png'
-import ganadoAndino from '../assets/marca/ganado-andino-1280.webp'
-import ganadoAndinoMovil from '../assets/marca/ganado-andino-640.webp'
+import { Portada } from './layout/Portada'
+import { VistaCuenta } from './layout/VistaCuenta'
+import { EstadoVisual } from '../shared/ui/EstadoVisual'
 import {
   AccesoOfflineSeguro,
   PwaEstado,
@@ -27,18 +28,44 @@ const vistaActual = () => window.location.hash
 
 export default function App() {
   const [sesion, setSesion] = useState<SesionActiva | null>(null)
+  const [cuentaEn, setCuentaEn] = useState<HTMLDivElement | null>(null)
+  const [instalarEn, setInstalarEn] = useState<HTMLDivElement | null>(null)
   const conectado = useEstadoConexion()
   const vista = useSyncExternalStore(observarNavegacion, vistaActual)
+  const contenido = useRef<HTMLElement>(null)
+  const ultimaVista = useRef(vista)
+  const registroAbierto = import.meta.env.VITE_REGISTRO_PUBLICO !== 'false'
+  const puedeRegistrarse = registroAbierto && conectado && !sesion
   const mostrarCatalogo = vista === '#catalogo'
   const token = sesion?.accessToken
   const [permisoAdministracion, setPermisoAdministracion] = useState<string>()
   const puedeAdministrar = conectado && Boolean(token && permisoAdministracion === token)
   const mostrarAdministracion = vista === '#administracion' && puedeAdministrar
+  const vistaExterna = mostrarCatalogo || mostrarAdministracion
+  const mostrarRegistro = !vistaExterna && conectado && !sesion && vista === '#crear-cuenta'
+  const mostrarAcceso = !vistaExterna && (sesion ? vista === '#mi-cuenta' : conectado &&
+    ['#iniciar-sesion', '#mi-cuenta', '#mis-ganaderias'].includes(vista))
+  const mostrarPortada = !sesion && !vistaExterna && !mostrarRegistro && !mostrarAcceso
+  const espacioActivo = Boolean(sesion && cuentaEn && !vistaExterna && !mostrarAcceso)
+  const cambiarSesion = useCallback((activa: SesionActiva | null) => {
+    setSesion(activa)
+    if (activa && ['#iniciar-sesion', '#crear-cuenta'].includes(vistaActual())) {
+      window.location.replace('#mis-ganaderias')
+    }
+    if (!activa && vistaActual() === '#mi-cuenta') window.location.replace('#iniciar-sesion')
+  }, [])
   const retirarPermiso = useCallback(() => setPermisoAdministracion(undefined), [])
   const invalidarSesion = useCallback(() => setSesion(actual => {
     if (actual) void bloquearContextosOfflineUsuario(actual.usuarioId).catch(() => undefined)
     return null
   }), [])
+
+  useEffect(() => {
+    if (ultimaVista.current === vista) return
+    ultimaVista.current = vista
+    contenido.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [vista])
 
   useEffect(() => {
     let vigente = true
@@ -50,63 +77,49 @@ export default function App() {
 
   return (
     <>
-      <a className="skip-link" href="#contenido">Ir al contenido</a>
-      <header className="site-header">
+      <a className="skip-link" href="#contenido" onClick={event => {
+        event.preventDefault()
+        contenido.current?.focus()
+      }}>Ir al contenido</a>
+      <header className="site-header" data-autenticado={Boolean(sesion)} hidden={espacioActivo}>
         <a className="brand" href={sesion ? '#mis-ganaderias' : '#inicio'} aria-label="GanadoConecta, inicio">
           <img src={marca} alt="" width="392" height="180" />
         </a>
         <nav aria-label="Navegación principal">
-          <a className={mostrarCatalogo || mostrarAdministracion ? undefined : 'nav-active'} href={sesion ? '#mis-ganaderias' : '#inicio'}
-            aria-current={mostrarCatalogo || mostrarAdministracion ? undefined : 'page'}>{sesion ? 'Mi ganadería' : 'Inicio'}</a>
-          <a href="#iniciar-sesion">{sesion ? 'Mi cuenta' : 'Iniciar sesión'}</a>
+          <a href={sesion ? '#mis-ganaderias' : '#inicio'}
+            aria-current={mostrarPortada || (sesion && !vistaExterna && !mostrarAcceso) ? 'page' : undefined}>{sesion ? 'Mi ganadería' : 'Inicio'}</a>
+          <a href={sesion ? '#mi-cuenta' : '#iniciar-sesion'} aria-current={mostrarAcceso ? 'page' : undefined}>
+            {sesion ? 'Mi cuenta' : 'Iniciar sesión'}
+          </a>
           <a className={mostrarCatalogo ? 'nav-active' : undefined}
             aria-current={mostrarCatalogo ? 'page' : undefined} href="#catalogo">Catálogo público</a>
-          {!sesion && conectado && <a className="nav-cta" href="#crear-cuenta">Crear cuenta</a>}
+          {puedeRegistrarse && <a className="nav-cta" href="#crear-cuenta" aria-current={mostrarRegistro ? 'page' : undefined}>Crear cuenta</a>}
           {puedeAdministrar && <a className={mostrarAdministracion ? 'nav-active' : undefined}
             aria-current={mostrarAdministracion ? 'page' : undefined} href="#administracion">Administración</a>}
         </nav>
       </header>
 
-      <PwaEstado conectado={conectado} sesionActiva={Boolean(sesion)} />
+      <PwaEstado conectado={conectado} sesionActiva={Boolean(sesion)} destinoInstalacion={instalarEn} />
 
-      <main id="contenido" tabIndex={-1}>
-        <div hidden={mostrarCatalogo || mostrarAdministracion}>
-        {!sesion && <section className="hero" id="inicio" aria-labelledby="hero-title">
-          <div className="hero-copy">
-            <p className="hero-tagline">Tu ganadería, siempre conectada</p>
-            <h1 id="hero-title">Tu ganado.<br />{' '}Su cuidado.<br />{' '}<span>Todo conectado.</span></h1>
-            <p className="hero-description">Registra tus animales, consulta sus historiales y organiza las tareas de tu ganadería en un solo lugar.</p>
-            <div className="hero-actions">
-              {conectado && <a className="button button-primary" href="#crear-cuenta">Crear mi cuenta <span aria-hidden="true">↗</span></a>}
-              {conectado
-                ? <a className="button button-outline" href="#iniciar-sesion">Entrar a mi cuenta</a>
-                : <a className="button button-outline" href="#catalogo">Explorar catálogo</a>}
-            </div>
-          </div>
-          <figure className="hero-photo">
-            <img src={ganadoAndino} srcSet={`${ganadoAndinoMovil} 640w, ${ganadoAndino} 1280w`}
-              sizes="(max-width: 900px) 92vw, (max-width: 1280px) 50vw, 680px"
-              width="1280" height="720" alt="Ilustración de ganado vacuno en un pastizal andino" fetchPriority="high" />
-          </figure>
-        </section>}
-
-        {!conectado && !sesion ? (
-          <AccesoOfflineSeguro />
-        ) : (
-          <>
-            <div className={sesion ? 'account-layout account-layout-active' : 'account-layout'}>
-              <AccesoCuenta sesion={sesion} onSesionChange={setSesion} />
-              {!sesion && conectado && <RegistroCuenta />}
-            </div>
-            {sesion && <GanaderiasPanel key={sesion.usuarioId} sesion={sesion}
-              conectado={conectado} onSesionInvalida={invalidarSesion} />}
-          </>
-        )}
-
-        {conectado && sesion && !mostrarAdministracion &&
-          <ModeracionPanel key={sesion.usuarioId} token={sesion.accessToken} onSesionInvalida={invalidarSesion} />}
-        {!sesion && <ApiStatus />}
-        </div>
+      <main id="contenido" className={espacioActivo ? 'gc-area-productor' : undefined} ref={contenido} tabIndex={-1}>
+        {mostrarPortada && <>
+          <Portada puedeIngresar={conectado} puedeRegistrarse={puedeRegistrarse} />
+          {conectado ? <ApiStatus /> : <AccesoOfflineSeguro />}
+        </>}
+        {(conectado || sesion) && <div hidden={!(mostrarAcceso || (sesion && !vistaExterna))}>
+          <AccesoCuenta sesion={sesion} onSesionChange={cambiarSesion} puedeRegistrarse={puedeRegistrarse}
+            vistaCuenta={mostrarAcceso} destinoSesion={espacioActivo ? cuentaEn : null} />
+        </div>}
+        {mostrarRegistro && (registroAbierto ? <RegistroCuenta /> : <VistaCuenta tipo="registro">
+          <h1>Registro cerrado</h1>
+          <EstadoVisual>La creación de cuentas está deshabilitada en este entorno.</EstadoVisual>
+          <a className="button button-primary" href="#iniciar-sesion">Volver a iniciar sesión</a>
+        </VistaCuenta>)}
+        {sesion && <div hidden={vistaExterna || mostrarAcceso}>
+          <GanaderiasPanel key={sesion.usuarioId} sesion={sesion} conectado={conectado} onSesionInvalida={invalidarSesion}
+            asignarCuenta={setCuentaEn} puedeAdministrar={puedeAdministrar} />
+          {conectado && <ModeracionPanel key={sesion.usuarioId} token={sesion.accessToken} onSesionInvalida={invalidarSesion} />}
+        </div>}
         {mostrarAdministracion && sesion && <AdministracionPanel key={sesion.usuarioId}
           token={sesion.accessToken} onSesionInvalida={invalidarSesion} onPermisoPerdido={retirarPermiso} />}
         {mostrarCatalogo && (conectado
@@ -114,7 +127,7 @@ export default function App() {
           : <section className="project-section" id="catalogo"><h1>Catálogo público</h1>
               <p>Conéctate a internet para consultar las publicaciones.</p></section>)}
       </main>
-      <footer className="site-footer"><a className="footer-brand" href={sesion ? '#mis-ganaderias' : '#inicio'}>GanadoConecta</a><p>Tu ganadería, siempre conectada</p></footer>
+      <footer className="site-footer"><a className="footer-brand" href={sesion ? '#mis-ganaderias' : '#inicio'}>GanadoConecta</a><p>Tu ganadería, siempre conectada</p><div ref={setInstalarEn} className="pwa-install-slot" /></footer>
     </>
   )
 }

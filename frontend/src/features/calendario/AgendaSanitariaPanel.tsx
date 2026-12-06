@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Animal } from '../ganado/animalesApi'
+import { consultarAnimal, type Animal } from '../ganado/animalesApi'
+import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
+import { Icono } from '../../shared/ui/Icono'
 import { completarActividad, listarAgenda, programarActividad, tiposActividad,
   type ActividadSanitaria, type ConfirmacionCampana, type SolicitudActividad, type TipoActividad } from './agendaSanitariaApi'
 import { ErrorSanidad } from '../sanidad/vacunacionesApi'
@@ -8,11 +10,13 @@ import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 type Props = {
   ganaderiaId: string; animales: Animal[]; accessToken: string; puedeEscribir: boolean
   animalInicialId?: string; onSesionInvalida: () => void; onAtencionesConfirmadas?: () => void
+  actividadObjetivo?: string
 }
 const hoyLima = () => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date())
-const estados = { PROXIMA: 'Programada', PENDIENTE: 'Pendiente', VENCIDA: 'Vencida', COMPLETADA: 'Realizada' }
+const estados = { VENCIDA: 'Vencida', PENDIENTE: 'Para hoy', PROXIMA: 'Próxima', COMPLETADA: 'Realizada' }
+const ordenEstados = Object.keys(estados)
 const esCampana = (tipo: string) => tipo.startsWith('CAMPANA_')
 const opcionesTipo = Object.entries(tiposActividad)
 const marcarSeleccion = (ids: string[], id: string, agregar: boolean) =>
@@ -34,13 +38,43 @@ export function AgendaSanitariaPanel(p: Props) {
   const [confirmacion, setConfirmacion] = useState<ConfirmacionCampana>({ atendidos: [], fechaAtencion: '' })
   const [enviando, setEnviando] = useState(false)
   const [mensaje, setMensaje] = useState('')
+  const [resueltos, setResueltos] = useState<Record<string, Animal>>({})
   const ocupado = useRef(false)
   const grupo = colectiva || esCampana(form.tipo)
+  const conocidos = new Set(p.animales.map(a => a.animalId))
+  const faltantes = [...new Set(items.flatMap(a => a.animalId ? [a.animalId]
+    : a.fechaAtencion || a.actividadId === campana ? (a.participantes ?? []) : []))]
+    .filter(id => !conocidos.has(id)).sort().join(',')
+
+  useEffect(() => {
+    if (!faltantes) return
+    let vigente = true
+    async function resolverNombres() {
+      const ids = faltantes.split(',')
+      for (let i = 0; vigente && i < ids.length; i += 8) {
+        const lote = await Promise.allSettled(ids.slice(i, i + 8).map(id => consultarAnimal(p.ganaderiaId, id, p.accessToken)))
+        if (vigente) setResueltos(actual => ({ ...actual, ...Object.fromEntries(lote.flatMap(r =>
+          r.status === 'fulfilled' ? [[r.value.animalId, r.value]] : [])) }))
+      }
+    }
+    void resolverNombres()
+    return () => { vigente = false }
+  }, [faltantes, p.ganaderiaId, p.accessToken])
 
   useEffect(() => {
     const inicial = p.animalInicialId
     if (inicial) setForm(f => f.animalId === inicial ? f : { ...f, animalId: inicial })
   }, [p.animalInicialId])
+  useEffect(() => {
+    if (p.actividadObjetivo) setFiltroManual({ origen: p.animalInicialId, valor: '' })
+  }, [p.actividadObjetivo, p.animalInicialId])
+  useEffect(() => {
+    if (!p.actividadObjetivo || estado !== 'listo') return
+    const actividad = document.getElementById('actividad-' + p.actividadObjetivo)
+    if (!actividad || actividad.closest('[hidden]')) return
+    actividad.scrollIntoView({ block: 'center' })
+    actividad.focus({ preventScroll: true })
+  }, [estado, items, p.actividadObjetivo])
   useEffect(() => {
     let vigente = true
     setEstado('carga')
@@ -114,10 +148,12 @@ export function AgendaSanitariaPanel(p: Props) {
   }
 
   const nombre = (id: string) => {
-    const animal = p.animales.find(a => a.animalId === id)
-    return animal?.nombre || animal?.areteFrente || (animal ? 'Animal sin nombre' : id)
+    const animal = p.animales.find(a => a.animalId === id) ?? resueltos[id]
+    return animal?.nombre || animal?.areteFrente || (animal ? 'Animal sin nombre' : 'Animal no disponible')
   }
   const avisos = items.filter(a => a.estadoVisible === 'PENDIENTE' || a.estadoVisible === 'VENCIDA')
+  const actividades = [...items].sort((a, b) => ordenEstados.indexOf(a.estadoVisible) - ordenEstados.indexOf(b.estadoVisible)
+    || (a.estadoVisible === 'COMPLETADA' ? b.fechaPrevista.localeCompare(a.fechaPrevista) : a.fechaPrevista.localeCompare(b.fechaPrevista)))
   return <section className="health-agenda" id="agenda-sanitaria" aria-labelledby="agenda-title">
     <div className="animals-list-heading"><div><h3 id="agenda-title">Calendario y campañas</h3>
       <p>Actividades sanitarias, reproductivas y productivas.</p></div>
@@ -127,53 +163,7 @@ export function AgendaSanitariaPanel(p: Props) {
       </select></label>
     </div>
     <div className="agenda-layout">
-    <div className="agenda-activities">
-    {estado === 'carga' && <p className="workspace-state" role="status">Consultando calendario…</p>}
-    {estado === 'error' && <p className="workspace-state" role="alert">No se pudo cargar el calendario.</p>}
-    {estado === 'listo' && !items.length && <p className="workspace-state">No hay actividades con este filtro.</p>}
-    {estado === 'listo' && avisos.length > 0 && <aside className="agenda-reminders" aria-label="Recordatorios internos">
-      <strong>Recordatorios internos</strong>
-      <ul>{avisos.map(a => <li key={a.actividadId}>{estados[a.estadoVisible]} · {a.fechaPrevista} · {a.descripcion}</li>)}</ul>
-    </aside>}
-    {estado === 'listo' && <div className="agenda-list">{items.map(a => <article key={a.actividadId}
-      className={`agenda-item state-${a.estadoVisible.toLowerCase()}`}><div>
-      <div className="agenda-item-meta"><span className="access-badge">{estados[a.estadoVisible]}</span>
-        <time dateTime={a.fechaPrevista}>{a.fechaPrevista}</time></div>
-      <h4>{a.descripcion}</h4>
-      <p>{tiposActividad[a.tipo]} · {a.animalId ? nombre(a.animalId) : `${a.participantes?.length ?? 0} participantes`}</p>
-      {!a.animalId && !esCampana(a.tipo) && <p>Actividad colectiva de agenda. Su cierre no registra atenciones.</p>}
-      {a.observaciones && <p>{a.observaciones}</p>}
-      {a.fechaAtencion && <p>Fecha de atención {a.fechaAtencion}. Atendidos: {a.atendidos?.map(nombre).join(', ')}.</p>}
-      {a.fechaAtencion && a.participantes?.some(id => !a.atendidos?.includes(id)) &&
-        <p>Sin atención confirmada: {a.participantes.filter(id => !a.atendidos?.includes(id)).map(nombre).join(', ')}.</p>}
-      {p.puedeEscribir && campana === a.actividadId &&
-        <form onSubmit={e => { e.preventDefault(); void completar(a.actividadId, confirmacion) }}>
-        <fieldset disabled={enviando}><legend>Atenciones realmente realizadas</legend>
-          <p>Marca únicamente a los animales que recibieron atención.</p>
-          {a.participantes?.map(id => <label className="checkbox-field" key={id}><input type="checkbox"
-            checked={confirmacion.atendidos.includes(id)} onChange={e => {
-              const seleccionado = e.target.checked
-              setConfirmacion(c => ({ ...c, atendidos: marcarSeleccion(c.atendidos, id, seleccionado) }))
-            }} />{nombre(id)}</label>)}
-          <label className="form-field">Fecha de atención<input required type="date" max={hoyLima()} value={confirmacion.fechaAtencion}
-            onChange={e => setConfirmacion({ ...confirmacion, fechaAtencion: e.target.value })} /></label>
-          {a.tipo === 'CAMPANA_VACUNACION' && <label className="form-field">Nombre de la vacuna<input required maxLength={150}
-            value={confirmacion.nombreVacuna ?? ''} onChange={e => setConfirmacion({ ...confirmacion, nombreVacuna: e.target.value })} /></label>}
-          <button className="button button-primary" disabled={!confirmacion.atendidos.length}>Confirmar atenciones</button>
-          <button className="button button-outline" type="button" onClick={() => setCampana(undefined)}>Cancelar confirmación</button>
-        </fieldset>
-      </form>}
-      </div>{p.puedeEscribir && a.estado === 'PENDIENTE' && campana !== a.actividadId &&
-        <button className="button button-outline" type="button" disabled={enviando} onClick={() => {
-          if (esCampana(a.tipo)) {
-            setConfirmacion({ atendidos: [], fechaAtencion: hoyLima() })
-            setCampana(a.actividadId)
-          } else void completar(a.actividadId)
-        }}>{esCampana(a.tipo) ? 'Seleccionar atendidos' : 'Marcar realizada'}</button>}
-    </article>)}</div>}
-    {mensaje && <p role="status">{mensaje}</p>}
-    </div>
-    {p.puedeEscribir && <form className="animal-form" onSubmit={guardar}>
+    {p.puedeEscribir && <FormularioPlegable titulo="Nueva actividad o campaña"><form id="formulario-agenda" className="animal-form" onSubmit={guardar}>
       <h4>Programar actividad</h4>
       <fieldset disabled={enviando || Boolean(pendiente)}>
         <div className="animal-fields-grid">
@@ -212,7 +202,53 @@ export function AgendaSanitariaPanel(p: Props) {
           onChange={e => setForm({ ...form, observaciones: e.target.value })} /></label>
       </fieldset>
       <button className="button button-primary" disabled={enviando}>{pendiente ? 'Reintentar misma actividad' : 'Programar actividad'}</button>
-    </form>}
+    </form></FormularioPlegable>}
+    <div className="agenda-activities">
+    {estado === 'carga' && <p className="workspace-state" role="status">Consultando calendario…</p>}
+    {estado === 'error' && <p className="workspace-state" role="alert">No se pudo cargar el calendario.</p>}
+    {estado === 'listo' && !items.length && <p className="workspace-state">No hay actividades con este filtro.</p>}
+    {estado === 'listo' && avisos.length > 0 && <aside className="agenda-reminders" aria-label="Recordatorios internos">
+      <strong>Recordatorios internos</strong>
+      <ul>{avisos.map(a => <li key={a.actividadId}>{estados[a.estadoVisible]} · {a.fechaPrevista} · {a.descripcion}</li>)}</ul>
+    </aside>}
+    {estado === 'listo' && <div className="agenda-list">{actividades.map(a => <article key={a.actividadId} id={'actividad-' + a.actividadId} tabIndex={-1}
+      className={`agenda-item state-${a.estadoVisible.toLowerCase()}`}><div>
+      <div className="agenda-item-meta"><Icono nombre="calendario"/><span className="access-badge">{estados[a.estadoVisible]}</span>
+        <time dateTime={a.fechaPrevista}>{a.fechaPrevista}</time></div>
+      <h4>{a.descripcion}</h4>
+      <p>{tiposActividad[a.tipo]} · {a.animalId ? nombre(a.animalId) : `${a.participantes?.length ?? 0} participantes`}</p>
+      {!a.animalId && !esCampana(a.tipo) && <p>Actividad colectiva de agenda. Su cierre no registra atenciones.</p>}
+      {a.observaciones && <p>{a.observaciones}</p>}
+      {a.fechaAtencion && <p>Fecha de atención {a.fechaAtencion}. Atendidos: {a.atendidos?.map(nombre).join(', ')}.</p>}
+      {a.fechaAtencion && a.participantes?.some(id => !a.atendidos?.includes(id)) &&
+        <p>Sin atención confirmada: {a.participantes.filter(id => !a.atendidos?.includes(id)).map(nombre).join(', ')}.</p>}
+      {p.puedeEscribir && campana === a.actividadId &&
+        <form onSubmit={e => { e.preventDefault(); void completar(a.actividadId, confirmacion) }}>
+        <fieldset disabled={enviando}><legend>Atenciones realmente realizadas</legend>
+          <p>Marca únicamente a los animales que recibieron atención.</p>
+          {a.participantes?.map(id => <label className="checkbox-field" key={id}><input type="checkbox"
+            checked={confirmacion.atendidos.includes(id)} onChange={e => {
+              const seleccionado = e.target.checked
+              setConfirmacion(c => ({ ...c, atendidos: marcarSeleccion(c.atendidos, id, seleccionado) }))
+            }} />{nombre(id)}</label>)}
+          <label className="form-field">Fecha de atención<input required type="date" max={hoyLima()} value={confirmacion.fechaAtencion}
+            onChange={e => setConfirmacion({ ...confirmacion, fechaAtencion: e.target.value })} /></label>
+          {a.tipo === 'CAMPANA_VACUNACION' && <label className="form-field">Nombre de la vacuna<input required maxLength={150}
+            value={confirmacion.nombreVacuna ?? ''} onChange={e => setConfirmacion({ ...confirmacion, nombreVacuna: e.target.value })} /></label>}
+          <button className="button button-primary" disabled={!confirmacion.atendidos.length}>Confirmar atenciones</button>
+          <button className="button button-outline" type="button" onClick={() => setCampana(undefined)}>Cancelar confirmación</button>
+        </fieldset>
+      </form>}
+      </div>{p.puedeEscribir && a.estado === 'PENDIENTE' && campana !== a.actividadId &&
+        <button className="button button-outline" type="button" disabled={enviando} onClick={() => {
+          if (esCampana(a.tipo)) {
+            setConfirmacion({ atendidos: [], fechaAtencion: hoyLima() })
+            setCampana(a.actividadId)
+          } else void completar(a.actividadId)
+        }}>{esCampana(a.tipo) ? 'Seleccionar atendidos' : 'Marcar realizada'}</button>}
+    </article>)}</div>}
+    {mensaje && <p role="status">{mensaje}</p>}
+    </div>
     </div>
   </section>
 }

@@ -3,6 +3,7 @@ import { ErrorSolicitudPrivada } from '../../shared/api/solicitudPrivada'
 import { tiposActividad } from '../calendario/agendaSanitariaApi'
 import { ErrorAnimal, listarAnimales, type Animal } from '../ganado/animalesApi'
 import { fechaHoyLima } from '../ganado/formularioAnimal'
+import { GraficoPeso } from '../produccion/GraficoPeso'
 import type { FiltrosReporte } from '../reportes/reportesApi'
 import { consultarAnalisis, consultarAlertas, type Analisis } from './analisisApi'
 import { AsistentePanel } from './AsistentePanel'
@@ -48,7 +49,7 @@ function Resultados({ datos, animal }: { datos: Analisis; animal: string }) {
   return <>
     <p>Período del <time>{periodo.desde}</time> al <time>{periodo.hasta}</time>, inclusive.</p>
     <div className="analisis-resultados">
-      <section>
+      <section data-modulo="sanidad">
         <h4>Sanidad</h4>
         <p>Fuente: historial de eventos sanitarios confirmados.</p>
         {sanidad.total === 0 ? <p>No hay eventos sanitarios en el período.</p> : <>
@@ -58,7 +59,7 @@ function Resultados({ datos, animal }: { datos: Analisis; animal: string }) {
             {tiposSanitarios[evento.tipo] ?? evento.tipo}: {evento.total}</li>)}</ul>
         </>}
       </section>
-      <section>
+      <section data-modulo="reproduccion">
         <h4>Reproducción</h4>
         <p>Fuentes: historial reproductivo y registros de partos.</p>
         {r.montas + r.inseminaciones + r.evaluaciones + r.partos === 0
@@ -71,12 +72,13 @@ function Resultados({ datos, animal }: { datos: Analisis; animal: string }) {
             <p>Las evaluaciones describen los eventos registrados. El filtro de partos corresponde a la madre.</p>
           </>}
       </section>
-      <section>
+      <section data-modulo="produccion">
         <h4>Peso</h4>
         <p>Fuente: historial de pesajes del animal seleccionado.</p>
         {!animal ? <p>Elige un animal para comparar sus pesajes.</p> : pesajes.length === 0
           ? <p>No hay pesajes para este animal en el período.</p> : <>
-            <ul>{pesajes.map(pesaje => <li key={pesaje.id}>{pesaje.fecha}: {kilos.format(pesaje.kilos)} kg</li>)}</ul>
+            {pesajes.length > 1 ? <GraficoPeso mediciones={pesajes}/>
+              : <p><time dateTime={pesajes[0].fecha}>{pesajes[0].fecha}</time> · {kilos.format(pesajes[0].kilos)} kg</p>}
             {pesajes.length < 2 ? <p>Hace falta otro pesaje en el período para comparar.</p>
               : pesajes[1].variacion !== null && <p>Variación entre los dos últimos pesajes: <strong>{kilos.format(pesajes[1].variacion)} kg</strong>.</p>}
           </>}

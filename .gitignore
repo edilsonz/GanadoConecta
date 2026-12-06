@@ -4,6 +4,8 @@
 !.env.example
 *.pem
 *.key
+*.crt
+*.dpapi
 *.p12
 *.pfx
 *.jks

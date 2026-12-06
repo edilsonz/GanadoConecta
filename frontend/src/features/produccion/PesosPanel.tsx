@@ -1,14 +1,13 @@
+import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GraficoPeso } from './GraficoPeso'
 import { ErrorSolicitudPrivada, solicitudPrivada } from '../../shared/api/solicitudPrivada'
-
-type Medicion = { id: string; kilos: number; fecha: string; observaciones: string | null }
-type Historial = { mediciones: Medicion[]; ultimo: Medicion | null }
+import { rutaPesos, type MedicionPeso as Medicion, type HistorialPeso as Historial } from './pesosApi'
 type Props = { ganaderiaId: string; animalId: string; token: string; puedeEscribir: boolean; onSesionInvalida: () => void }
 const formato = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 })
 
 export function PesosPanel({ ganaderiaId, animalId, token, puedeEscribir, onSesionInvalida }: Props) {
-  const ruta = `/api/v1/ganaderias/${ganaderiaId}/animales/${animalId}/pesos`
+  const ruta = rutaPesos(ganaderiaId, animalId)
   const [historial, setHistorial] = useState<Historial>()
   const [estado, setEstado] = useState<'carga' | 'listo' | 'error'>('carga')
   const [revision, setRevision] = useState(0)
@@ -79,15 +78,15 @@ export function PesosPanel({ ganaderiaId, animalId, token, puedeEscribir, onSesi
     {historial?.ultimo && <>
       <p><strong>Último peso</strong> {formato.format(historial.ultimo.kilos)} kg · {historial.ultimo.fecha}</p>
       <GraficoPeso mediciones={historial.mediciones} />
-      <ol>{historial.mediciones.map((m, i) => <li key={m.id}>
-        <strong>{m.fecha} · {formato.format(m.kilos)} kg</strong>
+      <ol className="gc-cronologia" data-modulo="produccion">{historial.mediciones.map((m, i) => <li key={m.id}>
+        <strong>{formato.format(m.kilos)} kg</strong> · <time dateTime={m.fecha}>{m.fecha}</time>
         {i > 0 && <p>Variación frente al {historial.mediciones[i-1].fecha}: {
           formato.format(Math.round((m.kilos - historial.mediciones[i-1].kilos) * 1000) / 1000)} kg</p>}
         {m.observaciones && <p>{m.observaciones}</p>}
-      </li>)}</ol>
+      </li>).reverse()}</ol>
     </>}
     </div>
-    {puedeEscribir && <form className="animal-form" onSubmit={guardar}>
+    {puedeEscribir && <FormularioPlegable titulo="Agregar pesaje"><form id="formulario-peso" className="animal-form" onSubmit={guardar}>
       <fieldset disabled={enviando || Boolean(pendiente)} style={{ minWidth: 0 }}>
         <div className="animal-fields-grid">
           <label className="form-field">Peso en kilogramos
@@ -102,7 +101,7 @@ export function PesosPanel({ ganaderiaId, animalId, token, puedeEscribir, onSesi
         </label>
       </fieldset>
       <button className="button button-primary" disabled={enviando}>{pendiente ? 'Reintentar medición' : 'Guardar peso'}</button>
-    </form>}
+    </form></FormularioPlegable>}
     </div>
     {mensaje && <p role="status">{mensaje}</p>}
   </section>

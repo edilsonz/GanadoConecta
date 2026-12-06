@@ -1,3 +1,4 @@
+import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorSanidad, listarVacunaciones, registrarVacunacion, type SolicitudVacunacion, type Vacunacion } from './vacunacionesApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
@@ -112,7 +113,7 @@ export function VacunacionesPanel({ usuarioId, ganaderiaId, animalId, accessToke
     {estado === 'carga' && <p role="status">Consultando vacunaciones…</p>}
     {estado === 'error' && <p role="alert">No se pudieron cargar las vacunaciones. Los datos visibles podrían estar desactualizados.</p>}
     {estado === 'listo' && items.length === 0 && <p>Aún no hay vacunaciones registradas.</p>}
-    <ul>{items.map(v => <li key={v.eventId}><strong>{v.nombreVacuna}</strong> · {v.fechaAplicacion}
+    <ul className="gc-cronologia" data-modulo="sanidad">{items.map(v => <li key={v.eventId}><strong>{v.nombreVacuna}</strong> · <time dateTime={v.fechaAplicacion}>{v.fechaAplicacion}</time>
       {v.responsable && <p>Responsable: {v.responsable}</p>}{v.lote && <p>Lote: {v.lote}</p>}
       {v.observaciones && <p>{v.observaciones}</p>}{v.proximaFecha && <p>Próxima fecha prevista: {v.proximaFecha} (indicada por el usuario)</p>}
     </li>)}</ul>
@@ -128,7 +129,7 @@ export function VacunacionesPanel({ usuarioId, ganaderiaId, animalId, accessToke
       })}</ul>
     </section>}
     {mensaje && <p role="status">{mensaje}</p>}
-    {puedeEscribir && <form onSubmit={guardar} className="animal-form">
+    {puedeEscribir && <FormularioPlegable titulo="Agregar vacunación"><form onSubmit={guardar} className="animal-form">
       <p>Registra únicamente una aplicación realizada. La próxima fecha es opcional y no se calcula automáticamente.</p>
       <fieldset disabled={enviando || Boolean(pendiente) || bloqueado}>
         <div className="animal-fields-grid">{([
@@ -143,7 +144,7 @@ export function VacunacionesPanel({ usuarioId, ganaderiaId, animalId, accessToke
         <div className="form-field"><label htmlFor="vacuna-observaciones">Observaciones de vacunación</label><textarea id="vacuna-observaciones" maxLength={2000} value={formulario.observaciones} onChange={e => setFormulario(f => ({ ...f, observaciones: e.target.value }))} /></div>
       </fieldset>
       <button className="button button-primary" disabled={enviando || bloqueado}>{enviando ? 'Guardando…' : pendiente ? 'Reintentar misma vacunación' : 'Guardar vacunación'}</button>
-    </form>}
+    </form></FormularioPlegable>}
   </section>
 }
 

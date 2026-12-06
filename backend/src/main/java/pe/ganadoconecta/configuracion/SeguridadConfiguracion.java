@@ -85,7 +85,8 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ganaderias").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ganaderias/*/animales/*/pesos",
-                                "/api/v1/ganaderias/*/reportes", "/api/v1/ganaderias/*/analisis",
+                                "/api/v1/ganaderias/*/reportes", "/api/v1/ganaderias/*/reportes/resumen",
+                                "/api/v1/ganaderias/*/analisis",
                                 "/api/v1/ganaderias/*/alertas").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/asistente").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/*/pesos").authenticated()

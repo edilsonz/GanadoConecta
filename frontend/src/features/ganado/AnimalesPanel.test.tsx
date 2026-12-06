@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnimalesPanel } from './AnimalesPanel'
+import { consultarPesos } from '../produccion/pesosApi'
 vi.mock('../sanidad/VacunacionesPanel', () => ({ VacunacionesPanel: () => null }))
 vi.mock('../sanidad/HistorialSanitarioPanel', () => ({ HistorialSanitarioPanel: () => null }))
 vi.mock('../calendario/AgendaSanitariaPanel', () => ({ AgendaSanitariaPanel: () => null }))
+vi.mock('../produccion/pesosApi', { spy: true })
 import {
   consultarAnimal,
   ErrorAnimal,
@@ -158,32 +160,53 @@ describe('Panel de animales', () => {
     vi.mocked(sincronizarPendientesManualmente).mockReset()
     vi.mocked(consultarAccesoGanaderia).mockResolvedValue(accesoPropietario)
     vi.mocked(listarAnimales).mockResolvedValue(pagina())
+    vi.mocked(consultarPesos).mockResolvedValue({ ultimo: null, mediciones: [] })
   })
 
   it('muestra listado, consulta la ficha real y conserva los campos aprobados', async () => {
     vi.mocked(consultarAnimal).mockResolvedValue(animal)
+    const peso = { id: 'peso-local', fecha: '2026-11-15', kilos: 350, observaciones: null }
+    vi.mocked(consultarPesos).mockResolvedValue({ ultimo: peso, mediciones: [peso] })
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
 
     const fila = await screen.findByRole('button', { name: /Luna/ })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Luna' } })
     fireEvent.click(fila)
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Luna' })).toHaveFocus())
     expect(screen.getByText('Brown Swiss')).toBeInTheDocument()
     expect(screen.getByText('A-15')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar animal' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Versión')).not.toBeInTheDocument()
     expect(screen.getAllByText('rojo y blanco').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Ambas orejas')).toHaveLength(2)
     expect(consultarAnimal).toHaveBeenCalledWith(ganaderia.id, animal.animalId, sesion.accessToken)
-    fireEvent.click(screen.getByRole('button', { name: /^Cerrar$/ }))
+    expect(await screen.findByText('350 kg')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /^Volver al listado$/ }))
     expect(fila).toHaveFocus()
+    expect(screen.getByRole('searchbox')).toHaveValue('Luna')
   })
 
   it('representa el listado vacío y exige sexo para registrar', async () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
 
     expect(await screen.findByText(/Aún no hay animales/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Registrar animal' }))
     expect(await screen.findByText('Selecciona MACHO o HEMBRA.')).toBeInTheDocument()
     expect(registrarAnimal).not.toHaveBeenCalled()
+  })
+
+  it('vuelve al listado al cambiar de módulo y conserva el borrador de alta', async () => {
+    const props = { ganaderia, sesion, onSesionInvalida: vi.fn() }
+    const vista = render(<AnimalesPanel {...props} vista="ganado" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Borrador' } })
+    vista.rerender(<AnimalesPanel {...props} vista="inicio" />)
+    vista.rerender(<AnimalesPanel {...props} vista="ganado" />)
+    expect(screen.queryByRole('button', { name: 'Registrar animal' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo bovino' }))
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Borrador')
   })
 
   it('no presenta un vacío confirmado mientras la carga inicial falla', async () => {
@@ -235,6 +258,7 @@ describe('Panel de animales', () => {
       <AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />
       <EstadoActividadPwa />
     </>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
 
     const nombre = await screen.findByLabelText('Nombre')
     expect(screen.getByLabelText('Actividad PWA')).toHaveTextContent('sin-formulario')
@@ -249,6 +273,7 @@ describe('Panel de animales', () => {
   it('prepara offline solo tras una decisión explícita en un dispositivo de confianza', async () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     const boton = await screen.findByRole('button', { name: 'Preparar trabajo sin conexión' })
     expect(prepararAccesoOfflineConfirmado).not.toHaveBeenCalled()
 
@@ -292,6 +317,7 @@ describe('Panel de animales', () => {
       advertencias: [],
     })
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     expect(await screen.findByText('Trabajo sin conexión preparado')).toBeInTheDocument()
 
     window.dispatchEvent(new Event('offline'))
@@ -307,6 +333,7 @@ describe('Panel de animales', () => {
   it('aplica los límites por caracteres Unicode y no por unidades UTF-16', async () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     const nombre = screen.getByLabelText('Nombre')
@@ -335,6 +362,7 @@ describe('Panel de animales', () => {
       .mockReturnValueOnce(animal.animalId)
       .mockReturnValueOnce(operacionUuid)
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
@@ -369,6 +397,7 @@ describe('Panel de animales', () => {
       .mockReturnValueOnce(animalUuid)
       .mockReturnValueOnce(operacionUuid)
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
@@ -390,6 +419,7 @@ describe('Panel de animales', () => {
   it('rechaza identificación textil incompleta antes de enviar', async () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'MACHO' } })
@@ -412,6 +442,7 @@ describe('Panel de animales', () => {
       .mockReturnValueOnce(animalUuid)
       .mockReturnValueOnce(operacionUuid)
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'MACHO' } })
@@ -437,6 +468,7 @@ describe('Panel de animales', () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     vi.mocked(registrarAnimal).mockRejectedValueOnce(new ErrorAnimal(tipo))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
@@ -451,6 +483,7 @@ describe('Panel de animales', () => {
     vi.mocked(registrarAnimal).mockRejectedValueOnce(new ErrorAnimal('conexion'))
     vi.mocked(guardarRegistroPendienteAutorizado).mockRejectedValueOnce(new Error('cuota'))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
@@ -473,6 +506,7 @@ describe('Panel de animales', () => {
       autorizacion: estado, operacion: null,
     })
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
 
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
@@ -530,6 +564,7 @@ describe('Panel de animales', () => {
       autorizacion: 'AUTORIZADA_ESCRITURA', operacion: operacionLocal(payload),
     }))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'MACHO' } })
 
@@ -550,6 +585,7 @@ describe('Panel de animales', () => {
       autorizacion: 'AUTORIZADA_ESCRITURA', operacion: operacionLocal(payload),
     }))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
     await screen.findByText(/Aún no hay animales/)
     fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
     fireEvent.change(screen.getByLabelText('Arete frontal'), { target: { value: 'A-LOCAL' } })
@@ -590,6 +626,7 @@ describe('Panel de animales', () => {
     vi.mocked(consultarAccesoGanaderia).mockResolvedValue({ ...accesoPropietario, rol: 'EDITOR' })
     render(<AnimalesPanel ganaderia={{ ...ganaderia, rol: 'EDITOR' }}
       sesion={sesion} onSesionInvalida={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
 
     expect(await screen.findByRole('button', { name: 'Registrar animal' })).toBeInTheDocument()
     expect(screen.getByText('Acceso: editor')).toBeInTheDocument()

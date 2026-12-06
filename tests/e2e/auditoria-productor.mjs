@@ -64,7 +64,7 @@ async function pagina() {
 
 const api = (p, ruta, metodo, datos) => p.evaluar(`window.gcAuditoria(${literal(ruta)},${literal(metodo) ?? 'undefined'},${literal(datos) ?? 'undefined'})`)
 async function registrar(p, actor) {
-  await p.abrir(origen)
+  await p.abrir(origen + '/#crear-cuenta')
   await dato(p, '#registro-correo', actor.correo)
   await dato(p, '#registro-contrasena', actor.clave)
   await dato(p, '#registro-confirmacion', actor.clave)
@@ -72,6 +72,7 @@ async function registrar(p, actor) {
   await texto(p, 'Cuenta creada correctamente', '#crear-cuenta')
 }
 async function iniciar(p, actor) {
+  await p.abrir(origen + '/#iniciar-sesion')
   await dato(p, '#login-correo', actor.correo)
   await dato(p, '#login-contrasena', actor.clave)
   await boton(p, 'Iniciar sesión', '#iniciar-sesion')
@@ -82,13 +83,14 @@ async function seleccionar(p) {
   await esperarElemento(p, '#producer-title', nombreFinca)
 }
 async function alta(p, nombre, sexo = 'HEMBRA') {
+  if (!await p.evaluar(`Boolean(${elemento('#animal-sexo')})`)) await boton(p, 'Nuevo bovino', '.gc-acciones-ganado')
   await dato(p, '#animal-sexo', sexo)
   await dato(p, '#animal-nombre', nombre)
   await boton(p, 'Registrar animal', 'form.animal-form')
 }
 async function ficha(p, nombre) {
-  if (await p.evaluar(`Boolean(${elemento('.animal-detail-heading button', 'Cerrar')})`)) {
-    await boton(p, 'Cerrar', '.animal-detail-heading')
+  if (await p.evaluar(`Boolean(${elemento('.animal-detail-heading button', 'Volver al listado')})`)) {
+    await boton(p, 'Volver al listado', '.animal-detail-heading')
   }
   await pulsar(p, '.animal-option', nombre)
   await esperarElemento(p, '.animal-detail-heading h4', nombre)
@@ -129,8 +131,9 @@ try {
   await caso('A · registro, acceso y restauración HTTPS', async () => {
     await registrar(titularTab, titular)
     await iniciar(titularTab, titular)
-    await titularTab.abrir(origen)
+    await titularTab.abrir(origen + '/#mi-cuenta')
     await esperarElemento(titularTab, '#iniciar-sesion .session-email')
+    await titularTab.abrir(origen + '/#mis-ganaderias')
   })
   await caso('B · creación, listado y selección de ganadería', async () => {
     await dato(titularTab, '#ganaderia-nombre', nombreFinca)
@@ -147,13 +150,14 @@ try {
 
   await caso('D · alta individual y lote mixto persistente', async () => {
     await nav(titularTab, 'Mi ganado')
+    await boton(titularTab, 'Nuevo bovino', '.gc-acciones-ganado')
     await boton(titularTab, 'Registrar animal', 'form.animal-form')
     await esperarElemento(titularTab, '#animal-error-sexo', 'Selecciona MACHO o HEMBRA.')
     await alta(titularTab, madre)
     await esperarElemento(titularTab, '.animal-option', madre)
     await alta(titularTab, cria)
     await esperarElemento(titularTab, '.animal-option', cria)
-    await pulsar(titularTab, 'summary', 'Registrar varios animales')
+    await boton(titularTab, 'Registro masivo', '.gc-acciones-ganado')
     const tabla = '.bulk-table-scroll'
     await boton(titularTab, 'Añadir fila')
     await boton(titularTab, 'Añadir fila')
@@ -195,7 +199,7 @@ try {
       assert.match(editorId ?? '', /^[a-f\d-]{36}$/)
     } else {
       await nav(titularTab, 'Acceso familiar')
-      await pulsar(titularTab, 'summary', 'Acceso familiar', panel)
+      await esperarElemento(titularTab, 'h4', 'Personas con acceso', panel)
       await dato(titularTab, 'input[type=email]', familiar.correo, panel)
       await boton(titularTab, 'Generar invitación', panel)
       const codigo = await hasta(() => titularTab.evaluar(`document.querySelector('${panel} input[readonly]')?.value`), 'No se emitió el código de prueba')
@@ -207,7 +211,7 @@ try {
       assert.equal((await api(segundaTab, ruta + '/acceso')).datos.rol, 'LECTOR')
       assert.equal((await api(segundaTab, ruta + '/animales', 'POST', peticion)).estado, 403)
       await boton(titularTab, 'Actualizar integrantes', panel)
-      await texto(titularTab, `${familiar.correo} · LECTOR · ACTIVA`, panel)
+      await texto(titularTab, `${familiar.correo} Lector Activa`, panel)
       const selectorRol = 'div.form-field select:not(:disabled)'
       await esperarElemento(titularTab, selectorRol, '', panel)
       await titularTab.evaluar(`(() => {
@@ -215,7 +219,7 @@ try {
         select.value = 'EDITOR';
         select.dispatchEvent(new Event('change', { bubbles: true }));
       })()`)
-      await texto(titularTab, `${familiar.correo} · EDITOR · ACTIVA`, panel)
+      await texto(titularTab, `${familiar.correo} Editor Activa`, panel)
     }
     assert.equal((await api(segundaTab, ruta + '/animales', 'POST', peticion)).estado, 201)
     let pendiente
@@ -223,6 +227,7 @@ try {
       await segundaTab.abrir(origen)
       await seleccionar(segundaTab)
       await nav(segundaTab, 'Mi ganado')
+      await boton(segundaTab, 'Nuevo bovino', '.gc-acciones-ganado')
       await boton(segundaTab, 'Preparar trabajo sin conexión')
       await texto(segundaTab, 'Trabajo sin conexión preparado')
       await segundaTab.cdp('Network.enable')
@@ -297,6 +302,7 @@ try {
     await ficha(titularTab, madre)
     await boton(titularTab, 'Reproducción', '[role=tablist]')
     const repro = '.reproduction-panel'
+    await pulsar(titularTab, 'summary', 'Agregar evento reproductivo', repro)
     await dato(titularTab, 'input[type=date]', '2026-09-01', repro)
     await boton(titularTab, 'Guardar evento reproductivo', repro)
     await texto(titularTab, 'Monta', repro)
@@ -305,6 +311,7 @@ try {
     await boton(titularTab, 'Guardar evento reproductivo', repro)
     await texto(titularTab, 'Evaluación de gestación', repro)
     const partos = '.births-panel'
+    await pulsar(titularTab, 'summary', 'Agregar parto', partos)
     await dato(titularTab, 'input[type=date]', '2026-10-01', partos)
     await pulsar(titularTab, 'label.checkbox-field', cria, partos)
     await boton(titularTab, 'Guardar parto', partos)
@@ -322,11 +329,12 @@ try {
     await ficha(titularTab, madre)
     await boton(titularTab, 'Peso', '[role=tablist]')
     const panel = 'section[aria-label="Peso"]'
+    await pulsar(titularTab, 'summary', 'Agregar pesaje', panel)
     for (const [kilos, fecha] of [['120.25', '2026-09-01'], ['135.50', '2026-09-30']]) {
       await dato(titularTab, 'input[type=number]', kilos, panel)
       await dato(titularTab, 'input[type=date]', fecha, panel)
       await boton(titularTab, 'Guardar peso', panel)
-      await esperarElemento(titularTab, 'ol strong', fecha, panel)
+      await esperarElemento(titularTab, 'ol time', fecha, panel)
     }
     await esperarElemento(titularTab, '[role=img]', '', panel)
     await texto(titularTab, `${new Intl.NumberFormat('es-PE').format(15.25)} kg`, panel)
@@ -365,6 +373,7 @@ try {
 
   await caso('M · IndexedDB, reconexión y reenvío sin duplicar', async () => {
     await nav(titularTab, 'Mi ganado')
+    await boton(titularTab, 'Nuevo bovino', '.gc-acciones-ganado')
     await boton(titularTab, 'Preparar trabajo sin conexión')
     await texto(titularTab, 'Trabajo sin conexión preparado')
     await titularTab.cdp('Network.enable')
@@ -396,9 +405,10 @@ try {
   })
 
   await caso('A · cierre e imposibilidad de restaurar tras recarga', async () => {
+    await pulsar(titularTab, 'a[href="#mi-cuenta"]', '', '.producer-header')
     await boton(titularTab, 'Cerrar sesión', '#iniciar-sesion')
     await esperarElemento(titularTab, '#login-correo')
-    await titularTab.abrir(origen)
+    await titularTab.abrir(origen + '/#iniciar-sesion')
     await esperarElemento(titularTab, '#login-correo')
     assert.equal((await api(titularTab, ruta + '/animales')).estado, 401)
   })

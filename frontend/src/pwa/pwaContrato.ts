@@ -8,8 +8,8 @@ export const MANIFEST_PWA = {
   start_url: '/',
   scope: '/',
   display: 'standalone' as const,
-  background_color: '#fffdf7',
-  theme_color: '#174b38',
+  background_color: '#f4f7f5',
+  theme_color: '#123d2b',
   categories: ['business', 'productivity'],
   icons: [
     {
@@ -37,6 +37,8 @@ export const CONFIGURACION_PRECACHE = {
   globPatterns: [
     '**/*.{js,css,html,svg,png,ico,woff,woff2,webmanifest}',
     '**/ganado-andino-*.webp',
+    '**/ganado-atardecer-*.webp',
+    '**/vaca-y-cria-*.webp',
   ],
   globIgnores: [
     '**/*.map',

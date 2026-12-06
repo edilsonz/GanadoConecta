@@ -95,7 +95,7 @@ async function api(...solicitudes) {
 }
 
 async function iniciar(p) {
-  await p.abrir(origen)
+  await p.abrir(origen + '/#iniciar-sesion')
   await esperarElemento(p, '#login-correo')
   await llenar(p, '#login-correo', correo)
   await llenar(p, '#login-contrasena', clave)
@@ -111,16 +111,14 @@ async function seleccionarFarm(p) {
 async function navegar(p, vista, ancho = 1440) {
   const vistas = { inicio: 'Inicio', ganado: 'Mi ganado', sanidad: 'Sanidad', reproduccion: 'Reproducción',
     produccion: 'Producción', calendario: 'Calendario', anuncios: 'Anuncios', familia: 'Acceso familiar' }
-  if (ancho <= 820) await llenar(p, '.producer-mobile-nav select', vista)
-  else {
-    await boton(p, vistas[vista], '.producer-sidebar')
-    await esperarElemento(p, 'button[aria-current="page"]', vistas[vista], '.producer-sidebar')
-  }
+  if (ancho < 768) await pulsar(p, '.gc-abrir-menu')
+  await boton(p, vistas[vista], '.producer-sidebar')
+  await esperarElemento(p, '.producer-content[aria-label="' + vistas[vista] + '"]')
 }
 
 async function ficha(p, nombre) {
-  if (await p.evaluar(`Boolean(${elemento('.animal-detail-heading button', 'Cerrar')})`)) {
-    await boton(p, 'Cerrar', '.animal-detail-heading')
+  if (await p.evaluar(`Boolean(${elemento('.animal-detail-heading button', 'Volver al listado')})`)) {
+    await boton(p, 'Volver al listado', '.animal-detail-heading')
   }
   await pulsar(p, '.animal-option', nombre)
   await esperarElemento(p, '.animal-detail-heading h4', nombre)
@@ -128,7 +126,7 @@ async function ficha(p, nombre) {
 
 let rutaFarm, idPrimero, idSegundo
 async function preparar() {
-  await productor.abrir(origen)
+  await productor.abrir(origen + '/#crear-cuenta')
   await hasta(() => productor.evaluar(`(async () => {
     const r = await fetch('/api/health', {cache:'no-store'}); return r.ok && (await r.json()).status === 'UP';
   })()`), 'La API HTTPS no está saludable')
@@ -145,6 +143,7 @@ async function preparar() {
   assert.match(farmId, /^[0-9a-f-]{36}$/)
   rutaFarm = `/api/v1/ganaderias/${farmId}`
   await navegar(productor, 'ganado')
+  await boton(productor, 'Nuevo bovino', '.gc-acciones-ganado')
   for (const nombre of [primero, segundo]) {
     await llenar(productor, '#animal-sexo', 'HEMBRA')
     await llenar(productor, '#animal-nombre', nombre)
@@ -163,6 +162,7 @@ async function campana(verificar = true) {
   const descripcion = `Campaña E2E ${id}`
   const agenda = '#agenda-sanitaria'
   await navegar(productor, 'calendario')
+  await pulsar(productor, 'summary', 'Nueva actividad o campaña', agenda)
   await pulsar(productor, 'label.checkbox-field', 'Actividad colectiva', agenda)
   for (const nombre of [primero, segundo]) await pulsar(productor, 'label.checkbox-field', nombre, agenda)
   await boton(productor, 'Usar campaña de vacunación', agenda)
@@ -170,7 +170,7 @@ async function campana(verificar = true) {
   await campoConEtiqueta(productor, 'Descripción *', 'textarea', descripcion, agenda)
   await boton(productor, 'Programar actividad', agenda)
   await texto(productor, 'Actividad programada.', agenda)
-  await esperarElemento(productor, '.agenda-item .access-badge', 'Programada')
+  await esperarElemento(productor, '.agenda-item .access-badge', 'Próxima')
   await boton(productor, 'Seleccionar atendidos', agenda)
   assert.equal(await productor.evaluar('document.querySelectorAll(".agenda-item form input:checked").length'), 0)
   await pulsar(productor, 'label.checkbox-field', primero, '.agenda-item form')
@@ -361,8 +361,10 @@ async function interfaz() {
       await seleccionarFarm(p)
       await navegar(p, 'ganado', ancho)
       await esperarElemento(p, 'h3', 'Mis animales')
+      await boton(p, 'Nuevo bovino', '.gc-acciones-ganado')
       for (const selector of ['#animal-sexo', '#animal-nombre', '#animal-observaciones']) await esperarElemento(p, selector)
       await comprobarAncho(p)
+      await boton(p, 'Volver al listado', '.animal-entry')
       await ficha(p, primero)
       for (const tab of ['General', 'Sanidad', 'Reproducción', 'Peso', 'Genealogía', 'Anuncios']) {
         await pulsar(p, '[role=tab]', tab)

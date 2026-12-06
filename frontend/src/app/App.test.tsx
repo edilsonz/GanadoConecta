@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { useEstadoConexion } from '../pwa/PwaEstado'
 
@@ -32,6 +32,7 @@ describe('Inicio de GanadoConecta', () => {
     vi.mocked(useEstadoConexion).mockReturnValue(true)
     window.history.replaceState(null, '', '/')
   })
+  afterEach(() => vi.unstubAllEnvs())
 
   it('muestra el inicio público y reserva el espacio de ganadería a una sesión', async () => {
     mockHealth()
@@ -39,14 +40,40 @@ describe('Inicio de GanadoConecta', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Todo conectado.')
     expect(screen.queryByRole('link', { name: 'Mi ganadería' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Catálogo público' })).toHaveAttribute('href', '#catalogo')
-    expect(screen.getByRole('heading', { name: 'Crea tu cuenta.' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Correo electrónico' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Correo electrónico' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'GanadoConecta, inicio' })).toHaveAttribute('href', '#inicio')
     expect(screen.getByRole('img', { name: 'Ilustración de ganado vacuno en un pastizal andino' }))
       .toHaveAttribute('srcset', expect.stringMatching(/ganado-andino-640\.webp 640w.*ganado-andino-1280\.webp 1280w/))
     expect(screen.queryByRole('link', { name: 'Fotografía de Karsten Würth' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear mi cuenta' })).toHaveAttribute('href', '#crear-cuenta')
     expect(await screen.findByText('Conexión con el servicio disponible')).toBeInTheDocument()
+  })
+
+  it('muestra acceso y registro en rutas independientes y enfoca el contenido', () => {
+    mockHealth()
+    render(<App />)
+    const abrir = (hash: string) => act(() => {
+      window.history.replaceState(null, '', hash)
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    abrir('#iniciar-sesion')
+    expect(screen.getByRole('region', { name: 'Acceso de cuenta' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
+    abrir('#crear-cuenta')
+    expect(screen.getByRole('heading', { name: 'Crear cuenta' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Correo electrónico' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Acceso de cuenta' })).not.toBeInTheDocument()
+  })
+
+  it('respeta la vista de registro deshabilitado incluso con un enlace directo', () => {
+    vi.stubEnv('VITE_REGISTRO_PUBLICO', 'false')
+    window.history.replaceState(null, '', '#crear-cuenta')
+    mockHealth()
+    render(<App />)
+    expect(screen.getByRole('heading', { name: 'Registro cerrado' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Correo electrónico' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   })
 
   it('separa el catálogo del inicio y la cuenta', () => {
@@ -57,7 +84,7 @@ describe('Inicio de GanadoConecta', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
     expect(screen.getByRole('region', { name: 'Catálogo público' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Crea tu cuenta.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Catálogo público' })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -98,7 +125,7 @@ describe('Inicio de GanadoConecta', () => {
 
     expect(screen.getByRole('region', { name: 'Acceso offline seguro' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Acceso de cuenta' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Crea tu cuenta.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Crear mi cuenta' })).not.toBeInTheDocument()
   })
 })

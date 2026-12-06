@@ -4,6 +4,8 @@ Esta matriz referencia los catálogos originales de [22 requisitos](01-analisis-
 
 La [consolidación de la interfaz](05-preparacion-implementacion/36-consolidacion-ux.md) aporta evidencia transversal de navegación para los flujos privados y el catálogo. Los contratos de la matriz conservan su alcance.
 
+Los [criterios UX01–UX07](../specs/SPEC-01-registro-ganado-offline/experiencia-etapa-1.md) se vinculan con la [validación inicial](05-preparacion-implementacion/37-etapa-1-consolidacion-ux.md) y el [cierre aprobado de la Etapa 1](05-preparacion-implementacion/38-alta-fidelidad-ux.md#ajustes-finales-de-la-etapa-1). La evidencia cubre portada, acceso, registro, tablero, permisos, agenda, reportes, teclado y PWA en Chrome HTTPS. Queda pendiente la revisión con lector de pantalla y dispositivos físicos.
+
 La [auditoría funcional](AUDITORIA-FUNCIONAL.md) complementa esta matriz con el
 estado de cada RF y HU, evidencias ejecutadas y brechas observadas.
 La [matriz de calidad del Sprint 2](07-sprint-2/matriz-calidad.md) relaciona

@@ -136,6 +136,46 @@ class ReportesPostgresIntegrationTest extends SoporteJwtPostgres {
                 .andExpect(jsonPath("$.reproduccion.crias").value(0));
     }
 
+    @Test void resumenAgregaCategoriasYPrimerosPasosSinCruzarGanaderias() throws Exception {
+        var externo = usuario();
+        var otra = ganaderia(externo);
+        animal(otra, externo);
+        var editor = usuario();
+        miembro(ganaderia, editor, "EDITOR");
+        String objetivo = ruta(ganaderia) + "/resumen";
+        mvc.perform(get(objetivo)).andExpect(status().isUnauthorized());
+        mvc.perform(get(objetivo).header("Authorization", sesion(externo))).andExpect(status().isForbidden());
+        mvc.perform(get(objetivo).header("Authorization", sesion(editor)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.totalBovinos").value(1))
+                .andExpect(jsonPath("$.activos").value(1))
+                .andExpect(jsonPath("$.vendidos").value(0))
+                .andExpect(jsonPath("$.categorias[0].total").value(1))
+                .andExpect(jsonPath("$.tieneSanidad").value(false))
+                .andExpect(jsonPath("$.animalConPeso").isEmpty());
+        sanitario(animal, "VACUNACION", "2026-09-01");
+        var vendido = animal(ganaderia, propietario);
+        jdbc.update("UPDATE ganado.animal SET estado='VENDIDO' WHERE id=?", vendido);
+        jdbc.update("""
+                INSERT INTO ganado.medicion_peso(id,ganaderia_id,animal_id,kilos,fecha,actor_id,registrado_en)
+                VALUES (gen_random_uuid(),?,?,340,DATE '2026-09-01',?,now())
+                """, ganaderia, animal, propietario);
+        mvc.perform(get(objetivo).header("Authorization", sesion(propietario)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tieneSanidad").value(true))
+                .andExpect(jsonPath("$.totalBovinos").value(2))
+                .andExpect(jsonPath("$.activos").value(1))
+                .andExpect(jsonPath("$.vendidos").value(1))
+                .andExpect(jsonPath("$.animalConPeso.animalId").value(animal.toString()));
+        var vacia = ganaderia(propietario);
+        mvc.perform(get(ruta(vacia) + "/resumen").header("Authorization", sesion(propietario)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalBovinos").value(0))
+                .andExpect(jsonPath("$.activos").value(0))
+                .andExpect(jsonPath("$.vendidos").value(0)).andExpect(jsonPath("$.categorias").isEmpty());
+        jdbc.update("UPDATE identidad.membresia SET estado='REVOCADA',revocado_en=now() WHERE usuario_id=? AND ganaderia_id=?",
+                editor, ganaderia);
+        mvc.perform(get(objetivo).header("Authorization", sesion(editor))).andExpect(status().isForbidden());
+    }
+
     private UUID sanitario(UUID animal, String tipo, String fecha) {
         var id = UUID.randomUUID();
         jdbc.update("""

@@ -20,7 +20,11 @@
 .analisis-filtros { align-items: end; }
 .analisis-filtros .form-field { min-width: 0; margin: 0; }
 .analisis-filtros :is(input, select) { min-width: 0; max-width: 100%; }
-.analisis-resultados section, .analisis-avisos li { padding: 14px; border-radius: 12px; background: var(--salvia); }
+.analisis-resultados section, .analisis-avisos li { min-width: 0; padding: 14px; border-radius: 12px; background: var(--acento-suave, var(--salvia)); }
+.analisis-resultados section h4 { color: var(--acento-texto); }
+.analisis-resultados section[data-modulo="produccion"] { grid-column: 1 / -1; }
+.analisis-filtros { padding: 14px; background: var(--crema); border-radius: 10px; }
+.analisis-filtros .button, .asistente-formulario .button { min-height: 44px; }
 .analisis-resultados h4, .analisis-avisos p { margin-block: 0 4px; }
 .analisis-avisos { display: grid; gap: 8px; padding: 0; list-style: none; }
 .asistente-formulario { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--borde); }
