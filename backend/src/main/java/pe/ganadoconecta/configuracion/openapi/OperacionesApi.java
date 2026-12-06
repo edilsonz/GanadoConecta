@@ -135,6 +135,8 @@ final class OperacionesApi {
             "Permite buscar por correo completo o UUID y filtrar por estado. Continuación por cursor opaco. La consulta se audita.", "200 400 503"),
         op("AdministracionControlador.estadisticas", ADMIN, Acceso.ADMIN, "Consultar indicadores de plataforma",
             "Devuelve totales de cuentas y ganaderías, incluidas activas. La consulta se audita.", "200 503"),
+        op("ReportesControlador.resumen", REPORTES, Acceso.LECTURA, "Consultar resumen del productor",
+            "Cuenta bovinos y categorías de la ganadería autorizada y verifica registros para el inicio.", "200"),
         op("ReportesControlador.reporte", REPORTES, Acceso.LECTURA, "Consultar reportes ganaderos",
             "Período inclusivo en America/Lima y animal opcional. El historial de peso del reporte requiere un animal.", "200 400 503"),
         op("AnalisisControlador.analizar", ANALISIS, Acceso.LECTURA, "Consultar análisis descriptivo",

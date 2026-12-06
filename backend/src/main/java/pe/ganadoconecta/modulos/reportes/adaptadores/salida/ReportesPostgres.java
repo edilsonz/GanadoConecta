@@ -64,6 +64,24 @@ public final class ReportesPostgres implements Repositorio {
     private static final String SIN_ANIMAL = CONSULTA.formatted("", "", "", "");
     private static final String POR_ANIMAL = CONSULTA.formatted("AND animal_id=:animal", "AND animal_id=:animal",
             "AND madre_id=:animal", "WHERE EXISTS (SELECT 1 FROM ganado.animal WHERE id=:animal AND ganaderia_id=:ganaderia)");
+    private static final String RESUMEN = """
+            WITH categorias AS (
+                SELECT coalesce(categoria,'SIN_CATEGORIA') tipo, count(*) total,
+                       count(*) FILTER (WHERE estado='ACTIVO') activos,
+                       count(*) FILTER (WHERE estado='VENDIDO') vendidos
+                FROM ganado.animal WHERE ganaderia_id=:ganaderia GROUP BY categoria
+            )
+            SELECT jsonb_build_object(
+                'totalBovinos', coalesce(sum(total),0),
+                'activos', coalesce(sum(activos),0),
+                'vendidos', coalesce(sum(vendidos),0),
+                'categorias', coalesce(jsonb_agg(jsonb_build_object('tipo',tipo,'total',total) ORDER BY tipo),'[]'::jsonb),
+                'tieneSanidad', EXISTS(SELECT 1 FROM sanidad.evento_sanitario WHERE ganaderia_id=:ganaderia),
+                'animalConPeso', (SELECT jsonb_build_object('animalId',a.id,'nombre',a.nombre,'areteFrente',a.arete_frente)
+                  FROM ganado.medicion_peso p JOIN ganado.animal a ON a.id=p.animal_id AND a.ganaderia_id=p.ganaderia_id
+                  WHERE p.ganaderia_id=:ganaderia ORDER BY p.fecha DESC, p.registrado_en DESC, p.id DESC LIMIT 1)
+            ) FROM categorias
+            """;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -80,5 +98,12 @@ public final class ReportesPostgres implements Repositorio {
             try { return json.readValue(r.getString(1), Reporte.class); }
             catch (JsonProcessingException e) { throw new SQLException("Respuesta de reportes inválida", e); }
         }).stream().findFirst();
+    }
+
+    @Override public Resumen resumir(UUID ganaderia) {
+        return jdbc.queryForObject(RESUMEN, new MapSqlParameterSource("ganaderia", ganaderia), (r, n) -> {
+            try { return json.readValue(r.getString(1), Resumen.class); }
+            catch (JsonProcessingException e) { throw new SQLException("Resumen ganadero inválido", e); }
+        });
     }
 }

@@ -1,0 +1,87 @@
+.visual-state {
+  padding: .75rem .9rem;
+  border: 1px solid var(--borde);
+  border-inline-start: 4px solid var(--verde);
+  border-radius: 10px;
+  background: var(--salvia);
+  color: var(--verde-bosque);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.visual-state :is(p,ul) { margin: 0; }
+.visual-state p + p { margin-top: .3rem; }
+.visual-state a { text-decoration: underline; font-weight: 700; }
+.visual-state[data-tipo="error"] { background: #faede7; color: #762d21; border-color: #d1a69a; border-inline-start-color: var(--tierra); }
+.visual-state[data-tipo="carga"] { background: #f5f0e0; color: #58451e; border-inline-start-color: #8a6c2d; }
+.visual-state[data-tipo="vacio"] { border-inline-start-width: 1px; background: var(--superficie); color: var(--texto-secundario); }
+.visual-state[data-tipo="exito"] { border-color: #b2c9b0; border-inline-start-color: var(--verde); }
+
+.password-control { position: relative; display: flex; align-items: center; }
+.password-control input { padding-inline-end: 6rem; }
+.password-control button {
+  position: absolute;
+  inset-inline-end: 4px;
+  padding: .3rem .65rem;
+  min-height: 44px;
+  background: var(--superficie);
+  border: 0;
+  border-radius: 6px;
+  color: var(--verde-bosque);
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.password-control button:hover:not(:disabled) { background: var(--salvia); }
+
+#contenido:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Tokens de GanadoConecta compartidos por la portada y el espacio del productor. */
+:root {
+  --verde-bosque: #123d2b; --primario: #22a06b; --verde: #166534;
+  --crema: #f4f7f5; --superficie: #fff; --tinta: #182b25; --muted: #64748b;
+  --texto-secundario: #526459; --borde: #e2e8e4; --salvia: #e4f4e9;
+  --espacio-1: 4px; --espacio-2: 8px; --espacio-3: 12px; --espacio-4: 16px;
+  --espacio-6: 24px; --espacio-8: 32px; --espacio-12: 48px;
+  --ganado: #16a34a; --ganado-suave: #e4f4e9;
+  --sanidad: #e05d68; --sanidad-suave: #fce8eb;
+  --reproduccion: #8b5cf6; --reproduccion-suave: #f0e9fc;
+  --produccion: #3b82f6; --produccion-suave: #e8f0fe;
+  --agenda: #f59e0b; --agenda-suave: #fff2dc;
+  --ia: #0d9488; --ia-suave: #e0f4f1;
+  --anuncios: #c08448; --reportes: #6366f1;
+  --radio: 14px; --sombra: 0 2px 5px rgb(18 61 43 / 5%);
+  --transicion: 180ms ease;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: var(--tinta);
+}
+
+[data-modulo] { --acento: var(--ganado); --acento-suave: var(--ganado-suave); --acento-texto: #17623b; }
+[data-modulo="sanidad"] { --acento: var(--sanidad); --acento-suave: var(--sanidad-suave); --acento-texto: #902e41; }
+[data-modulo="reproduccion"], [data-modulo="genealogia"] { --acento: var(--reproduccion); --acento-suave: var(--reproduccion-suave); --acento-texto: #60369d; }
+[data-modulo="produccion"], [data-modulo="peso"] { --acento: var(--produccion); --acento-suave: var(--produccion-suave); --acento-texto: #2452a2; }
+[data-modulo="calendario"] { --acento: var(--agenda); --acento-suave: var(--agenda-suave); --acento-texto: #7b4b05; }
+[data-modulo="analisis"] { --acento: var(--ia); --acento-suave: var(--ia-suave); --acento-texto: #17675d; }
+[data-modulo="anuncios"] { --acento: var(--anuncios); --acento-suave: #f6eee5; --acento-texto: #81501d; }
+[data-modulo="reportes"] { --acento: var(--reportes); --acento-suave: #edeeff; --acento-texto: #45439b; }
+[data-modulo="familia"] { --acento: #4e8b78; --acento-suave: #e5f2ed; --acento-texto: #315a4e; }
+.gc-icono { display: inline-block; flex: none; vertical-align: middle; }
+.button, .gc-icono-boton, .producer-sidebar button, .hf-indicador, .hf-atajos-lista button {
+  transition: background-color var(--transicion), border-color var(--transicion), color var(--transicion), box-shadow var(--transicion);
+}
+.button-primary { background: var(--verde); color: white; }
+.button-primary:hover { background: var(--verde-bosque); }
+.gc-formulario-plegable { min-width: 0; margin-block: 10px; }
+.gc-formulario-plegable > summary { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; padding: 7px 12px; border: 1px solid var(--borde); border-radius: 9px; background: var(--superficie); color: var(--verde-bosque); font-weight: 650; cursor: pointer; }
+.gc-formulario-plegable summary::-webkit-details-marker { display: none; }
+.gc-formulario-plegable summary svg { width: 19px; height: 19px; }
+.gc-formulario-plegable[open] > summary { background: var(--salvia); }
+.gc-formulario-plegable[open] > summary svg { transform: rotate(45deg); }
+.gc-formulario-plegable > .animal-form { margin-top: 10px; }
+.pwa-install-slot:empty { display: none; }
+.pwa-install { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--texto-secundario); font-size: .88rem; }
+.pwa-install .button { min-height: 44px; }
+@media(prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}

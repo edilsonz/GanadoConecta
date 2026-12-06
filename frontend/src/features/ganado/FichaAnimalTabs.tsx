@@ -46,7 +46,7 @@ export function FichaAnimalTabs({ sugerida, contenido }: {
         {opciones.map((clave, i) => (
           <button type="button" role="tab" key={clave} id={`${id}-tab-${clave}`}
             aria-selected={clave === activa} aria-controls={`${id}-panel-${clave}`}
-            tabIndex={clave === activa ? 0 : -1}
+            tabIndex={clave === activa ? 0 : -1} data-modulo={clave}
             onClick={() => setSeleccion({ sugerida, activa: clave })}
             onKeyDown={e => navegar(e, i)}>{etiquetas[clave]}</button>
         ))}
@@ -54,7 +54,7 @@ export function FichaAnimalTabs({ sugerida, contenido }: {
       {opciones.map(clave => (
         <div key={clave} role="tabpanel" id={`${id}-panel-${clave}`}
           aria-labelledby={`${id}-tab-${clave}`} hidden={clave !== activa} tabIndex={0}>
-          {(clave === activa || visitadas.includes(clave)) && contenido[clave]}
+          {(clave === activa || visitadas.includes(clave)) && <div data-modulo={clave}>{contenido[clave]}</div>}
         </div>
       ))}
     </>

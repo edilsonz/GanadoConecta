@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ErrorSolicitudPrivada, solicitudPrivada } from '../../shared/api/solicitudPrivada'
 
 type SesionProps = { token: string; onSesionInvalida: () => void }
@@ -71,12 +71,42 @@ export function AccesoFamiliarPanel({ ganaderiaId, token, onSesionInvalida }: Se
     } finally { enCurso.current = false; setOcupado(false) }
   }
 
-  return <details className="farm-family-panel" onToggle={e => {
-    if (e.currentTarget.open) void ejecutar()
-    else { setResumen(undefined); setCodigo(''); setMensaje('') }
-  }}>
-    <summary>Acceso familiar</summary>
+  useEffect(() => { void ejecutar() }, [ruta, token])
+
+  return <section className="farm-family-panel" aria-label="Acceso familiar">
     <div className="family-workspace">
+    <section className="workspace-card family-directory" aria-labelledby="family-directory-heading">
+      <div className="animals-list-heading"><h4 id="family-directory-heading">Personas con acceso</h4>
+        <button className="button button-outline" type="button" disabled={ocupado} onClick={() => void ejecutar()}>Actualizar integrantes</button>
+      </div>
+      {ocupado && !resumen && <p role="status">Consultando integrantes e invitaciones…</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
+      {resumen && <>
+        <h5>Integrantes</h5>
+        {resumen.integrantes.length === 0 && <p>No hay integrantes registrados.</p>}
+        {resumen.integrantes.map(i => <div className="form-field family-entry" key={i.usuarioId}>
+          <p><strong>{i.correo}</strong> <span className="access-badge">{i.rol === 'PROPIETARIO' ? 'Propietario' : i.rol === 'EDITOR' ? 'Editor' : 'Lector'}</span> <span>{i.estado === 'ACTIVA' ? 'Activa' : 'Revocada'}</span></p>
+          {i.rol !== 'PROPIETARIO' && i.estado === 'ACTIVA' && <>
+            <label>Permiso de {i.correo}<select disabled={ocupado} value={i.rol} onChange={e => {
+              const nuevoRol = e.target.value
+              void ejecutar(() => solicitudPrivada(`${ruta}/integrantes/${i.usuarioId}`, token, 'PUT', { rol: nuevoRol }))
+            }}><option value="EDITOR">Editor</option><option value="LECTOR">Lector</option></select></label>
+            <button className="button button-outline" disabled={ocupado} onClick={() => {
+              if (window.confirm(`¿Revocar el acceso de ${i.correo}?`)) {
+                void ejecutar(() => solicitudPrivada(`${rutaGanaderia}/membresias/${i.usuarioId}`, token, 'DELETE'))
+              }
+            }}>Revocar acceso</button>
+          </>}
+        </div>)}
+        <h5>Invitaciones</h5>
+        {resumen.invitaciones.length === 0 && <p>Aún no hay invitaciones.</p>}
+        {resumen.invitaciones.map(i => <div className="form-field family-entry" key={i.id}>
+          <p style={{ overflowWrap: 'anywhere' }}>{i.correo} · {i.rol} · {i.estado} · Vence {new Date(i.venceEn).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>
+          {i.estado === 'PENDIENTE' && <button className="button button-outline" disabled={ocupado}
+            onClick={() => void ejecutar(() => solicitudPrivada(`${ruta}/invitaciones/${i.id}`, token, 'DELETE'))}>Cancelar invitación</button>}
+        </div>)}
+      </>}
+    </section>
     <section className="workspace-card family-invite" aria-labelledby="family-invite-heading">
       <h4 id="family-invite-heading">Nueva invitación</h4>
       <form onSubmit={e => {
@@ -100,36 +130,7 @@ export function AccesoFamiliarPanel({ ganaderiaId, token, onSesionInvalida }: Se
       {codigo && <label className="form-field">Copia este código y compártelo directamente con tu familiar.
         <input readOnly value={codigo} onFocus={e => e.currentTarget.select()} />
       </label>}
-      {mensaje && <p role="status">{mensaje}</p>}
-    </section>
-    <section className="workspace-card family-directory" aria-labelledby="family-directory-heading">
-      <h4 id="family-directory-heading">Personas con acceso</h4>
-      <button className="button button-outline" disabled={ocupado} onClick={() => void ejecutar()}>Actualizar integrantes</button>
-      {resumen && <>
-        <h5>Integrantes</h5>
-        {resumen.integrantes.map(i => <div className="form-field family-entry" key={i.usuarioId}>
-          <p style={{ overflowWrap: 'anywhere' }}>{i.correo} · {i.rol} · {i.estado}</p>
-          {i.rol !== 'PROPIETARIO' && i.estado === 'ACTIVA' && <>
-            <label>Permiso de {i.correo}<select disabled={ocupado} value={i.rol} onChange={e => {
-              const nuevoRol = e.target.value
-              void ejecutar(() => solicitudPrivada(`${ruta}/integrantes/${i.usuarioId}`, token, 'PUT', { rol: nuevoRol }))
-            }}><option value="EDITOR">Editor</option><option value="LECTOR">Lector</option></select></label>
-            <button className="button button-outline" disabled={ocupado} onClick={() => {
-              if (window.confirm(`¿Revocar el acceso de ${i.correo}?`)) {
-                void ejecutar(() => solicitudPrivada(`${rutaGanaderia}/membresias/${i.usuarioId}`, token, 'DELETE'))
-              }
-            }}>Revocar acceso</button>
-          </>}
-        </div>)}
-        <h5>Invitaciones</h5>
-        {resumen.invitaciones.length === 0 && <p>Aún no hay invitaciones.</p>}
-        {resumen.invitaciones.map(i => <div className="form-field family-entry" key={i.id}>
-          <p style={{ overflowWrap: 'anywhere' }}>{i.correo} · {i.rol} · {i.estado} · Vence {new Date(i.venceEn).toLocaleString('es-PE', { timeZone: 'America/Lima' })}</p>
-          {i.estado === 'PENDIENTE' && <button className="button button-outline" disabled={ocupado}
-            onClick={() => void ejecutar(() => solicitudPrivada(`${ruta}/invitaciones/${i.id}`, token, 'DELETE'))}>Cancelar invitación</button>}
-        </div>)}
-      </>}
     </section>
     </div>
-  </details>
+  </section>
 }

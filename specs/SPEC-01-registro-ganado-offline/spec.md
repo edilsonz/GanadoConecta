@@ -469,3 +469,7 @@ Con SPEC-01 y DP01–DP08 aprobadas documentalmente, ejecutar
 las tareas incrementales. La funcionalidad solo se completará con implementación,
 pruebas aplicables aprobadas, resultados reales vinculados a CA, documentación
 actualizada y revisión final. La redacción de estos documentos no cumple esa condición.
+
+## Consolidación visual
+
+Consultar los [criterios de experiencia de la Etapa 1](experiencia-etapa-1.md) para la portada, acceso y registro independientes, selector y resumen de ganaderías.

@@ -104,7 +104,7 @@ export function AltaMasivaPanel(p: Props) {
     ['raza', 'Raza'], ['coloresIdentificacionTextil', 'Colores de lana o cinta'], ['observaciones', 'Observaciones'],
   ] as const
 
-  return <details className="health-history">
+  return <details className="health-history" id="alta-masiva-ganado">
     <summary>Registrar varios animales</summary>
     <p>Hasta {LIMITE} animales por lote. Revisa las filas antes de confirmar.</p>
     {!p.conectado && <p role="status">Recupera la conexión para enviar el lote.</p>}

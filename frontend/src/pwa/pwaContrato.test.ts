@@ -14,8 +14,8 @@ describe('contrato PWA', () => {
       display: 'standalone',
       start_url: '/',
       scope: '/',
-      theme_color: '#174b38',
-      background_color: '#fffdf7',
+      theme_color: '#123d2b',
+      background_color: '#f4f7f5',
     })
     expect(MANIFEST_PWA.icons).toEqual(expect.arrayContaining([
       expect.objectContaining({ sizes: '192x192', type: 'image/png' }),
@@ -29,6 +29,8 @@ describe('contrato PWA', () => {
     expect(CONFIGURACION_PRECACHE.globPatterns).toEqual([
       '**/*.{js,css,html,svg,png,ico,woff,woff2,webmanifest}',
       '**/ganado-andino-*.webp',
+      '**/ganado-atardecer-*.webp',
+      '**/vaca-y-cria-*.webp',
     ])
     expect(CONFIGURACION_PRECACHE.globIgnores).toEqual(expect.arrayContaining([
       '**/manifest.webmanifest',

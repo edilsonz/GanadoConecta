@@ -9,11 +9,14 @@ import {
 } from './ganaderiasApi'
 import type { SesionActiva } from '../cuenta/sesionApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
+import { EstadoVisual } from '../../shared/ui/EstadoVisual'
 
 type GanaderiasPanelProps = {
   sesion: SesionActiva | null
   conectado: boolean
   onSesionInvalida: () => void
+  asignarCuenta?: (elemento: HTMLDivElement | null) => void
+  puedeAdministrar?: boolean
 }
 
 const mensajesError = {
@@ -29,13 +32,14 @@ function etiquetaRol(rol: Ganaderia['rol']) {
   return rol === 'PROPIETARIO' ? 'Propietario' : rol === 'EDITOR' ? 'Editor' : 'Lector'
 }
 
-export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: GanaderiasPanelProps) {
+export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCuenta, puedeAdministrar }: GanaderiasPanelProps) {
   const [ganaderias, setGanaderias] = useState<Ganaderia[]>([])
   const [revision, setRevision] = useState(0)
   const [seleccionada, setSeleccionada] = useState<string | null>(null)
   const [gestionar, setGestionar] = useState(false)
   const [nombre, setNombre] = useState('')
-  const [cargando, setCargando] = useState(false)
+  const [cargando, setCargando] = useState(Boolean(sesion))
+  const [errorConsulta, setErrorConsulta] = useState<string>()
   const [creando, setCreando] = useState(false)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [errorNombre, setErrorNombre] = useState<string | null>(null)
@@ -52,11 +56,12 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: Ganader
       setGanaderias([])
       setSeleccionada(null)
       setMensaje(null)
+      setErrorConsulta(undefined)
       return
     }
     let activo = true
     setCargando(true)
-    setMensaje(null)
+    setErrorConsulta(undefined)
     listarGanaderias(sesion.accessToken)
       .then(resultado => {
         if (activo) {
@@ -67,7 +72,7 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: Ganader
       .catch(error => {
         if (!activo) return
         const fallo = error instanceof ErrorGanaderia ? error : new ErrorGanaderia('servicio')
-        setMensaje(mensajesError[fallo.tipo])
+        setErrorConsulta(mensajesError[fallo.tipo])
         if (fallo.tipo === 'sesion') onSesionInvalida()
       })
       .finally(() => {
@@ -123,10 +128,6 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: Ganader
         <div className="farms-empty"><p>Inicia sesión para crear y consultar tus ganaderías autorizadas.</p></div>
       ) : (
         <>
-        {ganaderiaActiva && <button type="button" className="button button-outline farms-manage"
-          aria-controls="farms-management" aria-expanded={gestionar} onClick={() => setGestionar(!gestionar)}>
-          Gestionar ganaderías
-        </button>}
         {mensaje && <div className="form-notice farms-manage" role="status">{mensaje}</div>}
         <div className="farms-workspace" id="farms-management" hidden={Boolean(ganaderiaActiva) && !gestionar}>
           <AceptarInvitacion key={sesion.usuarioId} token={sesion.accessToken}
@@ -153,11 +154,14 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: Ganader
             </button>
           </form>
 
-          {cargando ? (
-            <p className="farms-loading" role="status">Consultando tus ganaderías…</p>
-          ) : ganaderias.length === 0 ? (
-            <div className="farms-empty"><p>Aún no tienes ganaderías disponibles.</p></div>
-          ) : (
+          {cargando && <EstadoVisual tipo="carga">Consultando tus ganaderías…</EstadoVisual>}
+          {errorConsulta && <EstadoVisual tipo="error">
+            <p>{errorConsulta}{ganaderias.length > 0 && ' La lista visible puede estar desactualizada.'}</p>
+            <button type="button" className="button button-outline" onClick={() => setRevision(a => a + 1)}>Actualizar lista</button>
+          </EstadoVisual>}
+          {!cargando && !errorConsulta && ganaderias.length === 0 &&
+            <EstadoVisual tipo="vacio">Aún no tienes ganaderías disponibles.</EstadoVisual>}
+          {ganaderias.length > 0 && (
             <div className="farm-list" aria-label="Ganaderías disponibles">
               {ganaderias.map(ganaderia => (
                 <button
@@ -178,7 +182,9 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida }: Ganader
       )}
       {sesion && ganaderiaActiva && <EspacioGanaderia key={`${sesion.usuarioId}-${ganaderiaActiva.id}`}
         ganaderia={ganaderiaActiva} ganaderias={ganaderias} sesion={sesion} conectado={conectado}
-        onSeleccionar={setSeleccionada} onSesionInvalida={onSesionInvalida} />}
+        onSeleccionar={setSeleccionada} onSesionInvalida={onSesionInvalida}
+        asignarCuenta={asignarCuenta} puedeAdministrar={puedeAdministrar}
+        gestionAbierta={gestionar} onGestion={() => setGestionar(actual => !actual)} />}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { registrarPwa, type ActualizadorPwa } from './pwaRegistro'
 import {
   ejecutarActualizacionSeguraPwa,
@@ -51,9 +52,10 @@ export function useEstadoConexion() {
 type PwaEstadoProps = {
   conectado: boolean
   sesionActiva: boolean
+  destinoInstalacion?: HTMLElement | null
 }
 
-export function PwaEstado({ conectado, sesionActiva }: PwaEstadoProps) {
+export function PwaEstado({ conectado, sesionActiva, destinoInstalacion }: PwaEstadoProps) {
   const [instalacion, setInstalacion] = useState<EventoInstalacion | null>(null)
   const [listaOffline, setListaOffline] = useState(false)
   const [nuevaVersion, setNuevaVersion] = useState(false)
@@ -140,13 +142,17 @@ export function PwaEstado({ conectado, sesionActiva }: PwaEstadoProps) {
   const actualizacionBloqueada = actividad.formularioEnEdicion
     || actividad.sincronizacionEnCurso
 
-  if (conectado && !instalacion && !listaOffline && !nuevaVersion
-      && !errorPreparacion && !actualizacionAplicada) {
-    return null
-  }
+  const mostrarEstado = !conectado || listaOffline || nuevaVersion || errorPreparacion || actualizacionAplicada
+  const instalarAplicacion = instalacion && conectado && <div className="pwa-install">
+    <span>GanadoConecta se puede instalar</span>
+    <button className="button button-outline" type="button" onClick={() => void instalar()} disabled={instalando}>
+      {instalando ? 'Instalando…' : 'Instalar aplicación'}
+    </button>
+  </div>
 
   return (
-    <aside className={`pwa-status ${conectado ? 'online' : 'offline'}`}
+    <>
+    {mostrarEstado && <aside className={`pwa-status ${conectado ? 'online' : 'offline'}`}
       aria-label="Estado de la aplicación" aria-live="polite">
       {!conectado && (
         <div className="pwa-status-message">
@@ -161,15 +167,6 @@ export function PwaEstado({ conectado, sesionActiva }: PwaEstadoProps) {
           <strong>Aplicación disponible sin conexión</strong>
           <span>Esto no sustituye el inicio de sesión ni los permisos de cada ganadería.</span>
           <button type="button" onClick={() => setListaOffline(false)}>Entendido</button>
-        </div>
-      )}
-      {instalacion && conectado && (
-        <div className="pwa-status-message">
-          <strong>GanadoConecta se puede instalar</strong>
-          <span>La instalación permite abrir la estructura básica; los datos privados conservan sus controles de acceso.</span>
-          <button type="button" onClick={() => void instalar()} disabled={instalando}>
-            {instalando ? 'Instalando…' : 'Instalar aplicación'}
-          </button>
         </div>
       )}
       {nuevaVersion && (
@@ -205,7 +202,9 @@ export function PwaEstado({ conectado, sesionActiva }: PwaEstadoProps) {
           <button type="button" onClick={() => setErrorPreparacion(false)}>Cerrar</button>
         </div>
       )}
-    </aside>
+    </aside>}
+    {destinoInstalacion ? createPortal(instalarAplicacion, destinoInstalacion) : instalarAplicacion}
+    </>
   )
 }
 

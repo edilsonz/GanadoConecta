@@ -8,6 +8,11 @@
 .administracion-filtros label { margin: 0; }
 
 .admin-stats { margin-bottom: 20px; }
+.administracion-indicadores div { border: 1px solid #c8ddd1; border-radius: 10px; background: var(--ganado-suave); }
+.administracion-indicadores dd { font-size: clamp(1.45rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+.administracion-filtros { padding: 12px; border-radius: 10px; background: var(--crema); }
+.administracion-filtros .button { min-height: 44px; }
+.administracion-filtros :is(input, select) { width: 100%; min-width: 0; }
 .admin-directory h2 { margin-top: 0; }
 .administracion-lista li small { display: block; color: var(--texto-secundario); }
 
@@ -20,7 +25,7 @@
   padding: 12px;
   border: 1px solid var(--borde);
   border-radius: 9px;
-  background: var(--crema);
+  background: var(--superficie);
   overflow-wrap: anywhere;
 }
 

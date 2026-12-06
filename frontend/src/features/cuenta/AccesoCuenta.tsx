@@ -1,5 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import simboloMarca from '../../assets/marca/ganadoconecta-simbolo.png'
+import { createPortal } from 'react-dom'
+import { VistaCuenta } from '../../app/layout/VistaCuenta'
+import { CampoContrasena } from '../../shared/ui/CampoContrasena'
+import { EstadoVisual } from '../../shared/ui/EstadoVisual'
+import { Icono } from '../../shared/ui/Icono'
 import {
   cerrarSesionRemota,
   ErrorSesion,
@@ -41,9 +45,12 @@ function guardarCierrePendiente(pendiente: boolean) {
 type AccesoCuentaProps = {
   sesion: SesionActiva | null
   onSesionChange: (sesion: SesionActiva | null) => void
+  puedeRegistrarse?: boolean
+  vistaCuenta?: boolean
+  destinoSesion?: HTMLElement | null
 }
 
-export function AccesoCuenta({ sesion, onSesionChange }: AccesoCuentaProps) {
+export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, vistaCuenta = true, destinoSesion }: AccesoCuentaProps) {
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [restaurando, setRestaurando] = useState(true)
@@ -116,10 +123,14 @@ export function AccesoCuenta({ sesion, onSesionChange }: AccesoCuentaProps) {
     const normalizado = correo.trim()
     if (!normalizado || !normalizado.includes('@')) {
       setErrorCorreo('Ingresa un correo electrónico válido.')
+      setMensajeError(null)
+      event.currentTarget.querySelector<HTMLInputElement>('#login-correo')?.focus()
       return
     }
+    setErrorCorreo(null)
     if (!contrasena) {
       setMensajeError('Ingresa tu contraseña para continuar.')
+      event.currentTarget.querySelector<HTMLInputElement>('#login-contrasena')?.focus()
       return
     }
 
@@ -174,32 +185,32 @@ export function AccesoCuenta({ sesion, onSesionChange }: AccesoCuentaProps) {
     }
   }
 
-  return (
-    <section className={sesion ? 'login-section login-section-active' : 'login-section'}
-      id="iniciar-sesion" aria-labelledby="login-title">
-      <div className="login-intro">
-        {!sesion && <img className="account-emblem" src={simboloMarca} alt="" width="288" height="112" />}
-        <h2 id="login-title">{sesion ? 'Mi cuenta' : 'Vuelve a tu cuenta.'}</h2>
-        {!sesion && <p>Administra las ganaderías a las que tienes acceso.</p>}
-      </div>
-
-      <div className="login-card">
-        {restaurando ? (
-          <div className="session-loading" role="status" aria-live="polite">
-            <span className="status-dot" aria-hidden="true" /> Comprobando tu sesión…
-          </div>
-        ) : sesion ? (
-          <div className="authenticated-view" aria-live="polite">
+  if (sesion) {
+    const cuenta = <section className={vistaCuenta ? 'account-session' : 'account-session account-session-compact'}
+    id="iniciar-sesion" aria-labelledby="login-title">
+    {vistaCuenta ? <h1 id="login-title">Mi cuenta</h1> : <h2 id="login-title">Sesión activa</h2>}
+    {restaurando ? <EstadoVisual tipo="carga">Comprobando tu sesión…</EstadoVisual> :
+          <div className="authenticated-view">
             {sesion.correo
               ? <p className="session-email">{sesion.correo}</p>
               : <p className="session-email">Cuenta verificada</p>}
             <button className="button button-outline logout-button" type="button" onClick={cerrar} disabled={enviando}>
+              {destinoSesion && <Icono nombre="salir"/>}
               {enviando ? 'Cerrando sesión…' : 'Cerrar sesión'}
             </button>
-          </div>
-        ) : (
+          </div>}
+    </section>
+    return destinoSesion ? createPortal(cuenta, destinoSesion) : cuenta
+  }
+
+  return (
+    <section id="iniciar-sesion" aria-labelledby="login-title">
+      <VistaCuenta tipo="acceso">
+        <h1 id="login-title">Iniciar sesión</h1>
+        <p className="account-description">Consulta tus animales, actividades e historiales en un solo lugar.</p>
+        {restaurando ? <EstadoVisual tipo="carga">Comprobando tu sesión…</EstadoVisual> : (
           <form onSubmit={enviar} noValidate aria-busy={enviando}>
-            {mensajeError && <div className="form-notice error-notice" role="alert">{mensajeError}</div>}
+            {mensajeError && <EstadoVisual tipo="error">{mensajeError}</EstadoVisual>}
             <div className="form-field">
               <label htmlFor="login-correo">Correo electrónico</label>
               <input
@@ -218,11 +229,10 @@ export function AccesoCuenta({ sesion, onSesionChange }: AccesoCuentaProps) {
               {errorCorreo && <span className="field-error" id="login-error-correo">{errorCorreo}</span>}
             </div>
             <div className="form-field">
-              <label htmlFor="login-contrasena">Contraseña</label>
-              <input
+              <CampoContrasena
                 id="login-contrasena"
+                etiqueta="Contraseña"
                 name="contrasena"
-                type="password"
                 autoComplete="current-password"
                 value={contrasena}
                 onChange={event => setContrasena(event.target.value)}
@@ -232,11 +242,10 @@ export function AccesoCuenta({ sesion, onSesionChange }: AccesoCuentaProps) {
             <button className="button button-primary submit-button" type="submit" disabled={enviando}>
               {enviando ? 'Iniciando sesión…' : 'Iniciar sesión'} <span aria-hidden="true">→</span>
             </button>
-            <p className="privacy-note">La contraseña y el JWT de acceso no se guardan en localStorage, sessionStorage ni IndexedDB.</p>
           </form>
         )}
-        {!sesion && restaurando && mensajeError && <div className="form-notice error-notice" role="alert">{mensajeError}</div>}
-      </div>
+        {puedeRegistrarse && <p className="account-alternate">¿Primera vez en GanadoConecta? <a href="#crear-cuenta">Crear cuenta</a></p>}
+      </VistaCuenta>
     </section>
   )
 }

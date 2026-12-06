@@ -1,5 +1,7 @@
 import { FormEvent, useRef, useState } from 'react'
-import simboloMarca from '../../assets/marca/ganadoconecta-simbolo.png'
+import { VistaCuenta } from '../../app/layout/VistaCuenta'
+import { CampoContrasena } from '../../shared/ui/CampoContrasena'
+import { EstadoVisual } from '../../shared/ui/EstadoVisual'
 import { ErrorRegistro, registrarCuenta } from './authApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 
@@ -62,7 +64,12 @@ export function RegistroCuenta() {
     setErrores(erroresLocales)
     setMensajeError(null)
     setCorreoCreado(null)
-    if (Object.keys(erroresLocales).length > 0) return
+    const primerError = Object.keys(erroresLocales)[0]
+    if (primerError) {
+      setMensajeError(mensajesError.validacion)
+      event.currentTarget.querySelector<HTMLInputElement>('#registro-' + primerError)?.focus()
+      return
+    }
 
     envioEnCurso.current = true
     setEnviando(true)
@@ -88,26 +95,18 @@ export function RegistroCuenta() {
   const longitudContrasena = contarCaracteres(contrasena)
 
   return (
-    <section className="register-section" id="crear-cuenta" aria-labelledby="register-title">
-      <div className="register-intro">
-        <img className="account-emblem" src={simboloMarca} alt="" width="288" height="112" />
-        <h2 id="register-title">Crea tu cuenta.</h2>
-        <p>Después de crear tu cuenta, inicia sesión para crear una ganadería o aceptar una invitación familiar.</p>
-      </div>
-
-      <div className="register-card">
-        <div className="register-card-heading">
-          <div><h3>Datos de tu cuenta</h3><p>Todos los campos son obligatorios.</p></div>
-        </div>
-
+    <section id="crear-cuenta" aria-labelledby="register-title">
+      <VistaCuenta tipo="registro">
+        <h1 id="register-title">Crear cuenta</h1>
+        <p className="account-description">Usa tu correo habitual. Después podrás crear una ganadería o aceptar una invitación familiar.</p>
         {correoCreado && (
-          <div className="form-notice success-notice" role="status">
+          <EstadoVisual tipo="exito">
             <strong>Cuenta creada correctamente.</strong>
-            <span>{correoCreado}</span>
-            <p>Tu sesión no se ha iniciado. Ya puedes usar el formulario de inicio de sesión.</p>
-          </div>
+            <p>{correoCreado}</p>
+            <p>Tu sesión no se ha iniciado. <a href="#iniciar-sesion">Iniciar sesión</a></p>
+          </EstadoVisual>
         )}
-        {mensajeError && <div className="form-notice error-notice" role="alert">{mensajeError}</div>}
+        {mensajeError && <EstadoVisual tipo="error">{mensajeError}</EstadoVisual>}
 
         <form onSubmit={enviar} noValidate aria-busy={enviando}>
           <div className="form-field">
@@ -129,11 +128,10 @@ export function RegistroCuenta() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="registro-contrasena">Contraseña</label>
-            <input
+            <CampoContrasena
               id="registro-contrasena"
+              etiqueta="Contraseña"
               name="contrasena"
-              type="password"
               autoComplete="new-password"
               value={contrasena}
               aria-invalid={Boolean(errores.contrasena)}
@@ -147,11 +145,10 @@ export function RegistroCuenta() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="registro-confirmacion">Confirma tu contraseña</label>
-            <input
+            <CampoContrasena
               id="registro-confirmacion"
+              etiqueta="Confirma tu contraseña"
               name="confirmacion"
-              type="password"
               autoComplete="new-password"
               value={confirmacion}
               aria-invalid={Boolean(errores.confirmacion)}
@@ -165,9 +162,9 @@ export function RegistroCuenta() {
           <button className="button button-primary submit-button" type="submit" disabled={enviando}>
             {enviando ? 'Creando cuenta…' : 'Crear mi cuenta'} <span aria-hidden="true">→</span>
           </button>
-          <p className="privacy-note">No guardamos tu contraseña en este navegador.</p>
         </form>
-      </div>
+        {!correoCreado && <p className="account-alternate">¿Ya tienes cuenta? <a href="#iniciar-sesion">Iniciar sesión</a></p>}
+      </VistaCuenta>
     </section>
   )
 }

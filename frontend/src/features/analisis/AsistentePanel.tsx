@@ -55,7 +55,7 @@ export function AsistentePanel({ ganaderiaId, token, filtros, animal, onSesionIn
         setTurnos([{ id, pregunta: texto, error: 'No tienes acceso al ámbito de esta consulta.' }])
       } else {
         registrar({ error: estado === 429 ? 'El asistente está ocupado. Inténtalo de nuevo en unos segundos.'
-          : 'El asistente no está disponible en este momento. Puedes seguir consultando análisis y alertas.' })
+          : 'El asistente no está disponible en este momento. Los análisis y las alertas siguen disponibles.' })
       }
     } finally {
       pendiente.current = false
@@ -70,7 +70,7 @@ export function AsistentePanel({ ganaderiaId, token, filtros, animal, onSesionIn
     <div role="log" aria-label="Conversación de esta vista" className="asistente-conversacion">
       {turnos.map(turno => <article key={turno.id}>
         <p className="asistente-pregunta"><strong>Tú</strong> {turno.pregunta}</p>
-        {turno.error ? <p role="alert">{turno.error}</p> : !turno.respuesta
+        {turno.error ? <p role="alert" className="visual-state" data-tipo="error">{turno.error}</p> : !turno.respuesta
           ? <p role="status">Consultando el modelo local…</p> : <>
             <p className="asistente-respuesta"><strong>Asistente</strong> {turno.respuesta.texto}</p>
             {turno.respuesta.fuentes.length > 0 && <ul aria-label="Registros de origen">

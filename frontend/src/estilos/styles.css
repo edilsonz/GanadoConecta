@@ -1,17 +1,19 @@
 :root {
   --marco:1360px;
   --margen:clamp(16px,4vw,48px);
-  --verde-bosque:#174b38;
+  --verde-bosque:#183c31;
   --verde:#356447;
-  --salvia:#eaf0e4;
-  --crema:#faf8f2;
-  --superficie:#fffdf7;
+  --salvia:#e7efe2;
+  --crema:#f8f5ec;
+  --superficie:#fffefa;
   --borde:#dbe2d6;
   --texto-secundario:#4e6155;
-  --tierra:#825337;
+  --tierra:#88432f;
+  --foco:#8f452c;
+  --fuente-titular:Georgia,"Times New Roman",serif;
   --radio:16px;
   --sombra:0 10px 30px rgb(24 60 48 / 7%);
-  font-family:Inter,"Segoe UI",sans-serif;
+  font-family:"Segoe UI",system-ui,sans-serif;
   color:#183c30;
   background:var(--crema);
   font-synthesis:none;
@@ -45,9 +47,9 @@ button,a {
   -webkit-tap-highlight-color:transparent
 }
 
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
-  outline:3px solid #b48430;
-  outline-offset:5px
+:where(a,button,input,select,textarea,summary):focus-visible {
+  outline:3px solid var(--foco);
+  outline-offset:3px
 }
 
 .register-section,.login-section {
@@ -626,10 +628,6 @@ h1 span {
   color:#183c30;
   border:1px solid var(--borde);
   overflow-wrap:anywhere
-}
-
-.farm-family-panel[open]>summary {
-  margin-bottom:12px
 }
 
 .animals-panel {

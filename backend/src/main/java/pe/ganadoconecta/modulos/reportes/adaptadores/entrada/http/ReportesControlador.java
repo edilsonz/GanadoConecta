@@ -19,6 +19,7 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.PersistenciaIdentidadExcept
 import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos;
 import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Periodo;
 import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Reporte;
+import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Resumen;
 
 @RestController
 @RequestMapping("/api/v1/ganaderias/{ganaderiaId}/reportes")
@@ -27,6 +28,14 @@ class ReportesControlador {
     private final ConsultarReportesGanaderos consulta;
 
     ReportesControlador(ConsultarReportesGanaderos consulta) { this.consulta = consulta; }
+
+    @GetMapping("/resumen")
+    ResponseEntity<Resumen> resumen(@PathVariable UUID ganaderiaId,
+            @RequestParam MultiValueMap<String, String> parametros,
+            @AuthenticationPrincipal IdentidadAutenticada identidad) {
+        if (!parametros.isEmpty()) throw new IllegalArgumentException();
+        return respuesta(200, consulta.resumir(identidad.usuarioId(), ganaderiaId));
+    }
 
     @GetMapping
     ResponseEntity<Reporte> reporte(@PathVariable UUID ganaderiaId,

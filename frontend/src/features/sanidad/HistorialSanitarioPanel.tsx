@@ -1,3 +1,4 @@
+import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorSanidad } from './vacunacionesApi'
 import {
@@ -169,7 +170,7 @@ export function HistorialSanitarioPanel(p: Props) {
   return <section className="health-history" aria-label="Historial sanitario">
     <div className="animals-list-heading">
       <h4>Historial sanitario</h4>
-      <label>Filtrar por tipo <select value={filtro}
+      <label className="form-field">Filtrar por tipo <select value={filtro}
         onChange={evento => setFiltro(evento.target.value as typeof filtro)}>
         <option value="">Todos</option>
         {Object.entries(etiquetas).map(([valor, etiqueta]) =>
@@ -180,8 +181,8 @@ export function HistorialSanitarioPanel(p: Props) {
     {estado === 'error' && <p role="alert">No se pudo cargar el historial sanitario.</p>}
     {estado === 'listo' && items.length === 0
       && <p>Aún no hay eventos sanitarios con este filtro.</p>}
-    <ol>{items.map(item => <li key={item.eventId}>
-      <strong>{etiquetas[item.tipo]} · {item.fecha}</strong>
+    <ol className="gc-cronologia" data-modulo="sanidad">{items.map(item => <li key={item.eventId} data-evento={item.tipo}>
+      <strong>{etiquetas[item.tipo]}</strong> · <time dateTime={item.fecha}>{item.fecha}</time>
       <p>{item.titulo}</p>
       {item.responsable && <small>Responsable: {item.responsable}</small>}
       {item.producto && <p>Producto registrado: {item.producto}</p>}
@@ -200,7 +201,7 @@ export function HistorialSanitarioPanel(p: Props) {
     </section>}
 
     {mensaje && <p role="status">{mensaje}</p>}
-    {p.puedeEscribir && <form className="animal-form" onSubmit={guardar}>
+    {p.puedeEscribir && <FormularioPlegable titulo="Agregar atención sanitaria"><form id="formulario-sanidad" className="animal-form" onSubmit={guardar}>
       <p>Registra un hecho ya realizado. El sistema no genera diagnósticos ni indicaciones.</p>
       <fieldset disabled={enviando || Boolean(pendiente)}>
         <div className="animal-fields-grid">
@@ -262,7 +263,7 @@ export function HistorialSanitarioPanel(p: Props) {
       <button className="button button-primary" disabled={enviando}>
         {enviando ? 'Guardando…' : pendiente ? 'Reintentar mismo evento' : 'Guardar evento sanitario'}
       </button>
-    </form>}
+    </form></FormularioPlegable>}
   </section>
 }
 

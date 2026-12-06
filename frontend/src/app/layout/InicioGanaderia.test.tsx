@@ -1,14 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { consultarAlertas } from '../../features/analisis/analisisApi'
+﻿import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listarAgenda, type ActividadSanitaria } from '../../features/calendario/agendaSanitariaApi'
-import { consultarReporte } from '../../features/reportes/reportesApi'
+import { consultarAnimal, listarAnimales } from '../../features/ganado/animalesApi'
+import { consultarPesos } from '../../features/produccion/pesosApi'
+import { consultarReporte, consultarResumen } from '../../features/reportes/reportesApi'
 import { ErrorSolicitudPrivada } from '../../shared/api/solicitudPrivada'
 import { InicioGanaderia } from './InicioGanaderia'
 
-vi.mock('../../features/analisis/analisisApi')
+vi.mock('../../features/ganado/animalesApi', { spy: true })
 vi.mock('../../features/calendario/agendaSanitariaApi', { spy: true })
 vi.mock('../../features/reportes/reportesApi')
+vi.mock('../../features/produccion/pesosApi')
 
 const reporte = {
   sanidad: { total: 7, porTipo: [] },
@@ -21,61 +23,77 @@ const proxima: ActividadSanitaria = {
   fechaPrevista: '2026-11-25', descripcion: 'Vacunación programada', observaciones: null,
   estado: 'PENDIENTE', estadoVisible: 'PROXIMA', version: 1, creadoEn: '2026-11-21T10:00:00Z', completadoEn: null,
 }
-
+const animal = { animalId: 'animal-1', nombre: 'Luna', areteFrente: '01' }
+const pesos = [
+  { id: 'peso-1', fecha: '2026-11-01', kilos: 342, observaciones: null },
+  { id: 'peso-2', fecha: '2026-11-21', kilos: 363, observaciones: null },
+]
 const props = {
-  ganaderiaId: 'ganaderia-1', token: 'token-de-prueba', conectado: true, accesoVigente: true,
-  navegar: vi.fn(), onSesionInvalida: vi.fn(),
+  nombre: 'Ganadería de prueba', ganaderiaId: 'ganaderia-1', token: 'token-de-prueba', conectado: true,
+  accesoVigente: true, puedeEscribir: true, navegar: vi.fn(), onSesionInvalida: vi.fn(),
 }
 
-describe('Resumen de la ganadería', () => {
+describe('Tablero de la ganadería', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(consultarResumen).mockResolvedValue({
+      totalBovinos: 52, activos: 48, vendidos: 4, categorias: [{ tipo: 'VACA', total: 50 }, { tipo: 'SIN_CATEGORIA', total: 2 }],
+      tieneSanidad: true, animalConPeso: animal,
+    })
     vi.mocked(consultarReporte).mockResolvedValue(reporte)
+    vi.mocked(listarAnimales).mockResolvedValue({ items: [], siguienteCursor: null, consultadoEn: '' })
+    vi.mocked(consultarAnimal).mockRejectedValue(new Error('Sin ficha adicional en este escenario'))
+    vi.mocked(consultarPesos).mockResolvedValue({ mediciones: pesos, ultimo: pesos[1] })
     vi.mocked(listarAgenda).mockResolvedValue([
       { ...proxima, actividadId: 'actividad-2', estadoVisible: 'VENCIDA', descripcion: 'Actividad vencida' },
       proxima,
     ])
-    vi.mocked(consultarAlertas).mockResolvedValue({ fechaCorte: '2026-11-21', avisos: [
-      { actividadId: 'actividad-2', estado: 'VENCIDA', fechaPrevista: '2026-11-20', tipo: 'CAMPANA_BANO',
-        descripcion: 'Actividad vencida' },
-    ] })
   })
 
-  afterEach(() => vi.resetAllMocks())
-
-  it('usa las cifras de la API, separa agenda futura de avisos y ofrece accesos rápidos', async () => {
-    render(<InicioGanaderia {...props} />)
-    expect(await screen.findByText('7')).toBeVisible()
-    expect(screen.getByText('2')).toBeVisible()
-    expect(within(screen.getByRole('region', { name: 'Próximas actividades' }))
-      .getByText('Vacunación programada')).toBeVisible()
-    expect(within(screen.getByRole('region', { name: 'Alertas de seguimiento' }))
-      .getByText('Actividad vencida')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir agenda' }))
-    expect(props.navegar).toHaveBeenCalledWith('calendario')
-    expect(listarAgenda).toHaveBeenCalledWith(props.ganaderiaId, props.token, { estado: 'PENDIENTE' })
+  it('usa un agregado completo, un historial individual y un enlace a la actividad', async () => {
+    render(<InicioGanaderia {...props}/>)
+    expect(await screen.findByRole('button', { name: /Total histórico de bovinos.*52.*48 activos.*4 vendidos/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Eventos sanitarios 7/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Evaluaciones confirmadas 2.*últimos 30 días/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: /Actividades pendientes 2/ })).toBeVisible()
+    expect(within(screen.getByRole('list', { name: 'Composición por categoría' })).getByText('50')).toBeVisible()
+    expect(await screen.findByText('363 kg')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Actividad vencida/ }))
+    expect(props.navegar).toHaveBeenCalledWith('calendario', { actividadId: 'actividad-2' })
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar pesaje' }))
+    expect(props.navegar).toHaveBeenCalledWith('produccion', { animalId: 'animal-1', formulario: 'formulario-peso' })
   })
 
-  it('espera los permisos y elimina las cifras visibles al quedar sin conexión', async () => {
-    const { rerender } = render(<InicioGanaderia {...props} accesoVigente={false} />)
-    expect(consultarReporte).not.toHaveBeenCalled()
-    rerender(<InicioGanaderia {...props} />)
-    expect(await screen.findByText('7')).toBeVisible()
-    rerender(<InicioGanaderia {...props} conectado={false} />)
-    expect(screen.queryByText('7')).not.toBeInTheDocument()
-    expect(screen.getByText(/Conéctate a internet/)).toBeVisible()
-    expect(consultarReporte).toHaveBeenCalledTimes(1)
+  it('muestra los pasos confirmados de una ganadería nueva y respeta la lectura', async () => {
+    vi.mocked(consultarResumen).mockResolvedValue({ totalBovinos: 0, activos: 0, vendidos: 0, categorias: [], tieneSanidad: false, animalConPeso: null })
+    vi.mocked(listarAgenda).mockResolvedValue([])
+    render(<InicioGanaderia {...props} puedeEscribir={false}/>)
+    expect(await screen.findByText('Primeros pasos')).toBeVisible()
+    expect(await screen.findByText('1 de 5 pasos confirmados')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Registrar/ })).not.toBeInTheDocument()
+    expect(consultarPesos).not.toHaveBeenCalled()
   })
 
-  it('distingue fallos temporales, permite reconsultar y oculta los datos ante un 403', async () => {
+  it('espera los permisos y elimina las cifras al quedar sin conexión', async () => {
+    const { rerender } = render(<InicioGanaderia {...props} accesoVigente={false}/>)
+    expect(consultarResumen).not.toHaveBeenCalled()
+    rerender(<InicioGanaderia {...props}/>)
+    expect(await screen.findByRole('button', { name: /Total histórico de bovinos 52/ })).toBeVisible()
+    rerender(<InicioGanaderia {...props} conectado={false}/>)
+    expect(screen.queryByRole('button', { name: /Total histórico de bovinos/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Sin conexión/)).toBeVisible()
+    expect(consultarResumen).toHaveBeenCalledTimes(1)
+  })
+
+  it('distingue fallos del vacío, permite reintentar y retira datos ante un 403', async () => {
     vi.mocked(consultarReporte).mockRejectedValueOnce(new Error('fallo temporal'))
-    render(<InicioGanaderia {...props} />)
-    expect(await screen.findByText('No se pudo consultar los indicadores.')).toBeVisible()
-    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    render(<InicioGanaderia {...props}/>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('no se pudieron cargar')
+    expect(screen.getByRole('button', { name: /Eventos sanitarios —/ })).toBeVisible()
     expect(screen.getByText('Vacunación programada')).toBeVisible()
-    vi.mocked(consultarAlertas).mockRejectedValueOnce(new ErrorSolicitudPrivada(403))
+    vi.mocked(consultarResumen).mockRejectedValueOnce(new ErrorSolicitudPrivada(403))
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar resumen' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya no tienes acceso')
-    expect(screen.queryByText('7')).not.toBeInTheDocument()
     expect(screen.queryByText('Vacunación programada')).not.toBeInTheDocument()
   })
 })

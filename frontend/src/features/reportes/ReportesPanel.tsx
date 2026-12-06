@@ -32,13 +32,13 @@ function Contenido({ datos, filtros }: { datos: ReporteGanadero; filtros: Filtro
     <>
       <p>Período consultado: {filtros.desde} a {filtros.hasta}, inclusive.</p>
       <div className="reporte-resumen-grid">
-      <section className="reporte-tarjeta" aria-labelledby="reporte-sanidad">
+      <section className="reporte-tarjeta" data-modulo="sanidad" aria-labelledby="reporte-sanidad">
         <h3 id="reporte-sanidad">Reporte sanitario</h3>
         {sanidad.total === 0 ? <p>No hay eventos sanitarios confirmados para este filtro.</p> :
           <Indicadores filas={[[ 'Eventos confirmados', sanidad.total ],
             ...sanidad.porTipo.map(({ tipo, total }): [string, number] => [tipos[tipo] ?? tipo, total])]} />}
       </section>
-      <section className="reporte-tarjeta" aria-labelledby="reporte-reproduccion">
+      <section className="reporte-tarjeta" data-modulo="reproduccion" aria-labelledby="reporte-reproduccion">
         <h3 id="reporte-reproduccion">Reporte reproductivo</h3>
         {reproduccion.montas || reproduccion.inseminaciones || reproduccion.evaluaciones || reproduccion.partos
           ? <Indicadores filas={Object.keys(indicadoresReproduccion).map(clave => {
@@ -48,7 +48,7 @@ function Contenido({ datos, filtros }: { datos: ReporteGanadero; filtros: Filtro
         {filtros.animalId && <p>En partos y crías, el filtro corresponde a la madre.</p>}
       </section>
       </div>
-      <section className="reporte-tarjeta" aria-labelledby="reporte-productivo">
+      <section className="reporte-tarjeta" data-modulo="produccion" aria-labelledby="reporte-productivo">
         <h3 id="reporte-productivo">Reporte productivo</h3>
         {!filtros.animalId ? <p>Elige un animal para consultar su evolución de peso.</p> :
           !peso.ultimo ? <p>No hay mediciones de peso para este filtro.</p> :

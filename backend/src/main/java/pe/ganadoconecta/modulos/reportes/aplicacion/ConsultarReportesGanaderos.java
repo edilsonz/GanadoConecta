@@ -22,9 +22,13 @@ public final class ConsultarReportesGanaderos {
     public record Medicion(UUID id, LocalDate fecha, BigDecimal kilos, BigDecimal variacion) {}
     public record Peso(long total, Medicion ultimo, List<Medicion> mediciones) {}
     public record Reporte(Sanidad sanidad, Reproduccion reproduccion, Peso peso) {}
+    public record AnimalConPeso(UUID animalId, String nombre, String areteFrente) {}
+    public record Resumen(long totalBovinos, long activos, long vendidos, List<EventosPorTipo> categorias,
+            boolean tieneSanidad, AnimalConPeso animalConPeso) {}
 
     public interface Repositorio {
         Optional<Reporte> consultar(UUID ganaderia, UUID animal, Periodo periodo);
+        Resumen resumir(UUID ganaderia);
     }
 
     private final AutorizarLecturaGanaderia autorizar;
@@ -38,5 +42,10 @@ public final class ConsultarReportesGanaderos {
     public Reporte ejecutar(UUID actor, UUID ganaderia, UUID animal, Periodo periodo) {
         autorizar.autorizar(actor, ganaderia);
         return repositorio.consultar(ganaderia, animal, periodo).orElseThrow(AccesoGanaderiaDenegadoException::new);
+    }
+
+    public Resumen resumir(UUID actor, UUID ganaderia) {
+        autorizar.autorizar(actor, ganaderia);
+        return repositorio.resumir(ganaderia);
     }
 }

@@ -42,12 +42,10 @@ export function ApiStatus() {
   return (
     <section className="connection-panel" id="conexion" aria-labelledby="connection-title">
       <div>
-        <p className="eyebrow">ESTADO DE CONEXIÓN</p>
-        <h2 id="connection-title">Un primer paso para conectar.</h2>
+        <h2 id="connection-title">Estado del servicio</h2>
         <p className={`connection-message ${state}`} role="status" aria-live="polite">
           <span className="status-dot" aria-hidden="true" />{messages[state]}
         </p>
-        <p className="subtle">Esta comprobación no inicia una sesión ni carga información de animales.</p>
       </div>
       <button className="button button-outline" disabled={state === 'checking'} onClick={() => setAttempt(value => value + 1)}>
         Comprobar de nuevo <span aria-hidden="true">↗</span>

@@ -123,6 +123,9 @@
 .farm-family-panel { container-type: inline-size; }
 .family-workspace { display: grid; align-items: start; gap: 12px; }
 .family-workspace :is(h4, h5) { margin-top: 0; }
+.family-workspace .family-directory > .animals-list-heading { flex-wrap: wrap; }
+.family-entry p { display: flex; gap: 5px 8px; flex-wrap: wrap; align-items: center; margin: 0; overflow-wrap: anywhere; }
+.family-workspace .button { min-height: 44px; }
 .family-directory h5 { margin-block: 14px 6px; }
 .family-entry {
   margin-top: 6px;
