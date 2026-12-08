@@ -28,10 +28,10 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
             transacciones.executeWithoutResult(status -> {
                 jdbc.update("""
                         INSERT INTO identidad.sesion_dispositivo
-                            (id, usuario_id, creado_en, vence_en)
-                        VALUES (?, ?, ?, ?)
+                            (id, usuario_id, creado_en, vence_en, actividad_en)
+                        VALUES (?, ?, ?, ?, ?)
                         """, sesion.sesionId(), sesion.usuarioId(), fecha(sesion.creadoEn()),
-                        fecha(sesion.venceEn()));
+                        fecha(sesion.venceEn()), fecha(sesion.creadoEn()));
                 jdbc.update("""
                         INSERT INTO identidad.verificador_renovacion
                             (id, sesion_id, huella_sha256, creado_en)
@@ -57,15 +57,16 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
 
     private Rotacion rotarEnTransaccion(String huellaActual, UUID sucesorId,
             String huellaSucesor, Instant ahora) {
+        bloquearUsuarioDeHuella(huellaActual);
         List<FilaRenovacion> filas = jdbc.query("""
                 SELECT v.id AS verificador_id, v.estado AS verificador_estado,
                        s.id AS sesion_id, s.usuario_id, s.vence_en, s.revocado_en,
-                       u.estado AS usuario_estado
+                       CASE WHEN u.permitido THEN 'ACTIVO' ELSE 'INACTIVO' END AS usuario_estado
                 FROM identidad.verificador_renovacion v
                 JOIN identidad.sesion_dispositivo s ON s.id = v.sesion_id
-                JOIN identidad.usuario u ON u.id = s.usuario_id
+                JOIN identidad.estado_acceso_cuenta u ON u.id = s.usuario_id
                 WHERE v.huella_sha256 = ?
-                FOR UPDATE OF v, s, u
+                FOR UPDATE OF v, s
                 """, (rs, row) -> new FilaRenovacion(
                         rs.getObject("verificador_id", UUID.class),
                         rs.getString("verificador_estado"),
@@ -101,6 +102,8 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
                     (id, sesion_id, huella_sha256, creado_en)
                 VALUES (?, ?, ?, ?)
                 """, sucesorId, fila.sesionId(), bytes(huellaSucesor), fecha(ahora));
+        jdbc.update("UPDATE identidad.sesion_dispositivo SET actividad_en=? WHERE id=?",
+                fecha(ahora), fila.sesionId());
         return Rotacion.valida(fila.sesionId(), fila.usuarioId(), fila.venceEn());
     }
 
@@ -122,6 +125,7 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
     public void revocarPorHuella(String huella, Instant ahora) {
         try {
             transacciones.executeWithoutResult(status -> {
+                bloquearUsuarioDeHuella(huella);
                 List<UUID> sesiones = jdbc.query("""
                         SELECT s.id
                         FROM identidad.verificador_renovacion v
@@ -145,10 +149,10 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
                     SELECT EXISTS (
                         SELECT 1
                         FROM identidad.sesion_dispositivo s
-                        JOIN identidad.usuario u ON u.id = s.usuario_id
+                        JOIN identidad.estado_acceso_cuenta u ON u.id = s.usuario_id
                         WHERE s.id = ? AND s.usuario_id = ?
                           AND s.revocado_en IS NULL AND s.vence_en > ?
-                          AND u.estado = 'ACTIVO'
+                          AND u.permitido
                     )
                     """, Boolean.class, sesionId, usuarioId, fecha(ahora)));
         } catch (DataAccessException exception) {
@@ -166,6 +170,15 @@ public final class RepositorioSesionesPostgres implements RepositorioSesiones {
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException("Huella SHA-256 inválida", exception);
         }
+    }
+
+    private void bloquearUsuarioDeHuella(String huella) {
+        jdbc.query("""
+                SELECT u.id FROM identidad.usuario u
+                JOIN identidad.sesion_dispositivo s ON s.usuario_id = u.id
+                JOIN identidad.verificador_renovacion v ON v.sesion_id = s.id
+                WHERE v.huella_sha256 = ? FOR UPDATE OF u
+                """, (rs,n) -> rs.getObject("id", UUID.class), bytes(huella));
     }
 
     private static OffsetDateTime fecha(Instant instant) {

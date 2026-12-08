@@ -10,6 +10,7 @@ import {
 import type { SesionActiva } from '../cuenta/sesionApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 import { EstadoVisual } from '../../shared/ui/EstadoVisual'
+import { Icono } from '../../shared/ui/Icono'
 
 type GanaderiasPanelProps = {
   sesion: SesionActiva | null
@@ -45,6 +46,7 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
   const [errorNombre, setErrorNombre] = useState<string | null>(null)
   const envioEnCurso = useRef(false)
   const ganaderiaActiva = ganaderias.find(item => item.id === seleccionada)
+  const primeraGanaderia = Boolean(sesion && conectado && !cargando && !errorConsulta && ganaderias.length === 0)
   useProteccionActualizacionPwa(
     'formulario-crear-ganaderia',
     'FORMULARIO',
@@ -120,8 +122,9 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
       aria-labelledby={ganaderiaActiva ? 'producer-title' : 'farms-title'}>
       <div className="farms-heading" hidden={Boolean(ganaderiaActiva)}>
         <p className="eyebrow"><span className="small-rule" /> MIS GANADERÍAS</p>
-        <h2 id="farms-title">Elige dónde trabajar.</h2>
-        <p>Selecciona una ganadería para consultar y registrar sus animales según tu permiso vigente.</p>
+        <h2 id="farms-title">{primeraGanaderia ? 'Empieza con tu ganadería' : 'Elige dónde trabajar.'}</h2>
+        <p>{primeraGanaderia ? 'Crea tu espacio de trabajo o únete al de tu familia.'
+          : 'Selecciona una ganadería para consultar y registrar sus animales según tu permiso vigente.'}</p>
       </div>
 
       {!sesion ? (
@@ -130,9 +133,14 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
         <>
         {mensaje && <div className="form-notice farms-manage" role="status">{mensaje}</div>}
         <div className="farms-workspace" id="farms-management" hidden={Boolean(ganaderiaActiva) && !gestionar}>
-          <AceptarInvitacion key={sesion.usuarioId} token={sesion.accessToken}
-            onSesionInvalida={onSesionInvalida} actualizar={() => setRevision(a => a + 1)} />
-          <form className="farm-create" onSubmit={crear} noValidate aria-busy={creando}>
+          <div className={primeraGanaderia ? 'cuenta-primera-ganaderia' : 'cuenta-primera-panel'}>
+          <div className={primeraGanaderia ? 'cuenta-primera-tarjeta' : undefined}>
+            {primeraGanaderia && <>
+              <span className="cuenta-medallon"><Icono nombre="ganado"/></span>
+              <h3>Crear mi primera ganadería</h3>
+              <p>Elige un nombre para comenzar a llevar tus registros.</p>
+            </>}
+            <form className="farm-create" onSubmit={crear} noValidate aria-busy={creando}>
             <div className="form-field">
               <label htmlFor="ganaderia-nombre">Nombre de la ganadería</label>
               <input
@@ -152,14 +160,25 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
             <button className="button button-primary" type="submit" disabled={creando}>
               {creando ? 'Creando ganadería…' : 'Crear ganadería'}
             </button>
-          </form>
+            </form>
+          </div>
+          <div className={primeraGanaderia ? 'cuenta-primera-tarjeta' : undefined}>
+            {primeraGanaderia && <>
+              <span className="cuenta-medallon" data-tono="azul"><Icono nombre="familia"/></span>
+              <h3>Unirme a una ganadería</h3>
+              <p>Usa el código que compartió contigo el propietario.</p>
+            </>}
+            <AceptarInvitacion key={sesion.usuarioId} token={sesion.accessToken}
+              onSesionInvalida={onSesionInvalida} actualizar={() => setRevision(a => a + 1)} />
+          </div>
+          </div>
 
           {cargando && <EstadoVisual tipo="carga">Consultando tus ganaderías…</EstadoVisual>}
           {errorConsulta && <EstadoVisual tipo="error">
             <p>{errorConsulta}{ganaderias.length > 0 && ' La lista visible puede estar desactualizada.'}</p>
             <button type="button" className="button button-outline" onClick={() => setRevision(a => a + 1)}>Actualizar lista</button>
           </EstadoVisual>}
-          {!cargando && !errorConsulta && ganaderias.length === 0 &&
+          {!primeraGanaderia && !cargando && !errorConsulta && ganaderias.length === 0 &&
             <EstadoVisual tipo="vacio">Aún no tienes ganaderías disponibles.</EstadoVisual>}
           {ganaderias.length > 0 && (
             <div className="farm-list" aria-label="Ganaderías disponibles">

@@ -25,7 +25,10 @@ import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.BinarySchema;
 import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.DateSchema;
+import io.swagger.v3.oas.models.media.DateTimeSchema;
+import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MapSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
@@ -50,9 +53,13 @@ class OpenApiConfiguracion {
     private static final String JWT = "sesionJWT";
     private static final String CSRF = "cookieCSRF";
     private static final String RENOVACION = "cookieRenovacion";
+    private static final String GOOGLE = "cookieGoogle";
     private static final String ESQUEMA_ERROR = "#/components/schemas/ErrorDeSeguridad";
     private static final Set<String> EMITEN_COOKIE = Set.of("CsrfControlador.obtener",
-            "AutenticacionControlador.login", "AutenticacionControlador.renovar", "AutenticacionControlador.logout");
+            "AutenticacionControlador.login", "AutenticacionControlador.renovar", "AutenticacionControlador.logout",
+            "GoogleControlador.desafio", "GoogleControlador.desvincular", "CuentasControlador.restablecer",
+            "CuentasControlador.cambiarClave", "CuentasControlador.establecerClave",
+            "CuentasControlador.establecerClavePorCorreo", "CuentasControlador.revocar", "CuentasControlador.revocarTodas");
     private static final Set<String> ERRORES_CON_CAMPOS = Set.of(
             "RegistroUsuarioControlador", "AutenticacionControlador", "GanaderiasControlador",
             "AnimalesControlador", "ConsultasAnimalesControlador", "VacunacionesControlador",
@@ -71,6 +78,7 @@ class OpenApiConfiguracion {
                                 .bearerFormat("JWT").description("Token de acceso vinculado a una sesión vigente."))
                         .addSecuritySchemes(CSRF, cookie("__Host-GC-CSRF", "Se emite en GET /api/v1/auth/csrf."))
                         .addSecuritySchemes(RENOVACION, cookie("__Host-GC-Refresh", "Cookie HttpOnly de renovación."))
+                        .addSecuritySchemes(GOOGLE, cookie("__Host-GC-Google", "Cookie de correlación de Google emitida con el desafío."))
                         .addSchemas("ErrorDeSeguridad", new ObjectSchema()
                                 .addProperty("codigo", new StringSchema())
                                 .addProperty("mensajeSeguro", new StringSchema())
@@ -156,7 +164,17 @@ class OpenApiConfiguracion {
                     .description("Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer."));
         }
         if ("AutenticacionControlador.renovar".equals(clave)) seguridad.addList(RENOVACION);
+        if ("GoogleControlador.confirmar".equals(clave)) {
+            seguridad.addList(GOOGLE);
+            if (operacion.getParameters() != null)
+                operacion.getParameters().removeIf(p -> "__Host-GC-Google".equals(p.getName()));
+        }
         if (!seguridad.isEmpty()) operacion.addSecurityItem(seguridad);
+        if ("GoogleControlador.desafio".equals(clave) || "GoogleControlador.confirmar".equals(clave)) {
+            var autenticada = new SecurityRequirement();
+            autenticada.putAll(seguridad);
+            operacion.addSecurityItem(autenticada.addList(JWT));
+        }
     }
 
     private static void ajustarCuerpos(Operation operacion, String clave) {
@@ -208,6 +226,23 @@ class OpenApiConfiguracion {
                         "Cookie de seguridad HttpOnly, Secure, SameSite=Strict, Path=/ y sin Domain. "
                         + "En el cierre de sesión se elimina la cookie de renovación."));
             }
+            if ("200".equals(estado) && "GoogleControlador.confirmar".equals(clave)) {
+                var inicioSesion = new ObjectSchema().addProperty("usuarioId", new UUIDSchema())
+                        .addProperty("correo", new StringSchema()).addProperty("estado", new StringSchema())
+                        .addProperty("accessToken", new StringSchema()).addProperty("expiresAt", new DateTimeSchema())
+                        .required(java.util.List.of("usuarioId", "correo", "estado", "accessToken", "expiresAt"));
+                var reautenticacion = new ObjectSchema().addProperty("prueba", new StringSchema()).addRequiredItem("prueba");
+                respuesta.content(cuerpo(JSON, new ComposedSchema().addOneOfItem(inicioSesion).addOneOfItem(reautenticacion)));
+                respuesta.addHeaderObject("Set-Cookie", new Header().schema(new StringSchema())
+                        .description("La intención ACCESO emite la cookie de renovación."));
+            }
+            if ("201".equals(estado) && "GoogleControlador.confirmar".equals(clave)) {
+                respuesta.description("Alta Google creada, pendiente de verificación por correo. Sin cuerpo.").content(null);
+            }
+            if ("429".equals(estado) && "Identidad y sesiones".equals(contrato.modulo())) {
+                respuesta.addHeaderObject("Retry-After", new Header().schema(new IntegerSchema().minimum(java.math.BigDecimal.ONE))
+                        .description("Segundos hasta el siguiente intento cuando se conoce la ventana aplicable."));
+            }
             finales.addApiResponse(estado, respuesta);
         }
         if (contrato.acceso() != OperacionesApi.Acceso.PUBLICO) {
@@ -227,6 +262,7 @@ class OpenApiConfiguracion {
     private static final Map<String, String> ESTADOS = Map.ofEntries(
             Map.entry("200", "Operación correcta o reenvío confirmado, cuando aplica."),
             Map.entry("201", "Registro creado."),
+            Map.entry("202", "Solicitud aceptada. Esta respuesta no acredita la entrega de un mensaje."),
             Map.entry("204", "Operación correcta sin cuerpo."),
             Map.entry("400", "Formato, parámetros o cuerpo de la solicitud inválidos."),
             Map.entry("401", "Credenciales, token o sesión ausentes o inválidos."),

@@ -47,6 +47,10 @@ public class AutenticacionControlador {
             HttpServletRequest request) {
         IniciarSesion.Resultado resultado = iniciar.ejecutar(new IniciarSesion.Comando(
                 solicitud.correo(), solicitud.contrasena(), request.getRemoteAddr(), cookieAnterior));
+        return responderLogin(resultado);
+    }
+
+    ResponseEntity<LoginRespuesta> responderLogin(IniciarSesion.Resultado resultado) {
         LoginRespuesta respuesta = new LoginRespuesta(
                 resultado.usuarioId(), resultado.correo(), "ACTIVO",
                 resultado.tokenAcceso().valor(), resultado.tokenAcceso().expiraEn());
@@ -99,7 +103,7 @@ public class AutenticacionControlador {
                 .build();
     }
 
-    private ResponseCookie eliminarCookie() {
+    ResponseCookie eliminarCookie() {
         return ResponseCookie.from(COOKIE_RENOVACION, "")
                 .httpOnly(true)
                 .secure(true)

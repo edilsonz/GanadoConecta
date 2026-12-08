@@ -64,7 +64,8 @@ public final class AccesoFamiliarPostgres implements AccesoFamiliar.Repositorio 
         var cuentas = jdbc.query("""
                 SELECT u.email_normalizado, s.vence_en
                 FROM identidad.sesion_dispositivo s JOIN identidad.usuario u ON u.id=s.usuario_id
-                WHERE s.id=? AND u.id=? AND s.revocado_en IS NULL AND u.estado='ACTIVO'
+WHERE s.id=? AND u.id=? AND s.revocado_en IS NULL AND u.estado='ACTIVO'
+                  AND (u.correo_verificado_en IS NOT NULL OR NOT EXISTS (SELECT 1 FROM identidad.activacion_correo))
                 FOR UPDATE OF s,u
                 """, (rs,n) -> new Cuenta(rs.getString(1), rs.getObject(2, OffsetDateTime.class)),
                 sesion, usuario);

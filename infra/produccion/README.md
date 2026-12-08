@@ -4,6 +4,8 @@ El entorno está pensado para un servidor Linux con Docker Engine y Compose v2, 
 
 Usar la [guía de Amazon EC2 con Ubuntu 24.04 LTS](AWS-EC2.md) o el perfil de [OCI Ampere ARM64](OCI-ARM64.md). Ambos reutilizan el Compose de producción y el procedimiento de recuperación.
 
+El correo de cuentas permanece desactivado por defecto. Para el piloto de entrega y su activación separada, seguir la [guía SMTP de SPEC-13](CORREO.md).
+
 ## 1. Preparar el servidor
 
 - Punto de partida para una instalación piloto sin IA: 4 vCPU, 4 GiB de RAM y 30 GiB de SSD, más el espacio para fotos y copias. Con Qwen3, partir de 8 vCPU, 12 GiB de RAM y 50 GiB de SSD. Son estimaciones de dimensionamiento, sujetas a un ensayo con los datos, la concurrencia y el hardware del destino.

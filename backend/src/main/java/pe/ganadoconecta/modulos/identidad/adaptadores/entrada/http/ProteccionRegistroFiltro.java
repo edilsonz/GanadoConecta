@@ -47,6 +47,12 @@ public final class ProteccionRegistroFiltro extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        String rutaCuenta = request.getRequestURI();
+        boolean cambioCuenta = ("POST".equals(request.getMethod()) && (rutaCuenta.startsWith("/api/v1/auth/correo/")
+                || rutaCuenta.startsWith("/api/v1/auth/contrasena/") || rutaCuenta.equals("/api/v1/auth/google")
+                || rutaCuenta.equals("/api/v1/auth/google/desafio")))
+                || (!"GET".equals(request.getMethod()) && rutaCuenta.startsWith("/api/v1/cuenta/"));
+        if (cambioCuenta) return false;
         boolean postProtegido = "POST".equals(request.getMethod())
                 && RUTAS_PROTEGIDAS.contains(request.getRequestURI());
         boolean altaAnimalProtegida = "POST".equals(request.getMethod())

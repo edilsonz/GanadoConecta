@@ -60,7 +60,7 @@ describe('Panel de ganaderías', () => {
     vi.mocked(listarGanaderias).mockResolvedValue([])
     render(<GanaderiasPanel conectado sesion={sesion} onSesionInvalida={vi.fn()} />)
 
-    expect(await screen.findByText(/Aún no tienes ganaderías/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Empieza con tu ganadería' })).toBeInTheDocument()
   })
 
   it('lista y selecciona una ganadería solo en memoria', async () => {
@@ -84,7 +84,7 @@ describe('Panel de ganaderías', () => {
     let resolver: ((valor: typeof propia) => void) | undefined
     vi.mocked(crearGanaderia).mockReturnValue(new Promise(resolve => { resolver = resolve }))
     render(<GanaderiasPanel conectado sesion={sesion} onSesionInvalida={vi.fn()} />)
-    await screen.findByText(/Aún no tienes ganaderías/)
+    await screen.findByRole('heading', { name: 'Empieza con tu ganadería' })
 
     fireEvent.change(screen.getByLabelText('Nombre de la ganadería'), { target: { value: 'Los Pinos' } })
     const boton = screen.getByRole('button', { name: 'Crear ganadería' })
@@ -123,7 +123,7 @@ describe('Panel de ganaderías', () => {
     vi.mocked(listarGanaderias).mockResolvedValue([])
     vi.mocked(crearGanaderia).mockRejectedValue(new ErrorGanaderia('conflicto'))
     render(<GanaderiasPanel conectado sesion={sesion} onSesionInvalida={vi.fn()} />)
-    await screen.findByText(/Aún no tienes ganaderías/)
+    await screen.findByRole('heading', { name: 'Empieza con tu ganadería' })
 
     fireEvent.change(screen.getByLabelText('Nombre de la ganadería'), { target: { value: 'Los Pinos' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear ganadería' }))

@@ -1,7 +1,7 @@
 export type RegistroExitoso = {
   id: string
   correo: string
-  estado: 'ACTIVO'
+  estado: 'ACTIVO' | 'PENDIENTE_VERIFICACION'
 }
 
 export type TipoErrorRegistro =
@@ -90,8 +90,11 @@ function enviarRegistro(correo: string, contrasena: string, tokenCsrf: string) {
 async function interpretarRegistro(response: Response, body: unknown): Promise<RegistroExitoso> {
   if (response.status === 201 && esObjeto(body)
       && typeof body.id === 'string' && typeof body.correo === 'string'
-      && body.estado === 'ACTIVO') {
+      && (body.estado === 'ACTIVO' || body.estado === 'PENDIENTE_VERIFICACION')) {
     return { id: body.id, correo: body.correo, estado: body.estado }
+  }
+  if (codigoError(body) === 'CORREO_ENTORNO_PRUEBA') {
+    throw new ErrorRegistro('validacion', { correo: 'Usa una dirección .invalid o autorizada en Mailpit local.' })
   }
   if (response.status === 422 || response.status === 400 || response.status === 413) {
     throw new ErrorRegistro('validacion', erroresPorCampo(body))

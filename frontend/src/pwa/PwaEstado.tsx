@@ -53,9 +53,10 @@ type PwaEstadoProps = {
   conectado: boolean
   sesionActiva: boolean
   destinoInstalacion?: HTMLElement | null
+  mostrarPromocion?: boolean
 }
 
-export function PwaEstado({ conectado, sesionActiva, destinoInstalacion }: PwaEstadoProps) {
+export function PwaEstado({ conectado, sesionActiva, destinoInstalacion, mostrarPromocion = true }: PwaEstadoProps) {
   const [instalacion, setInstalacion] = useState<EventoInstalacion | null>(null)
   const [listaOffline, setListaOffline] = useState(false)
   const [nuevaVersion, setNuevaVersion] = useState(false)
@@ -142,8 +143,9 @@ export function PwaEstado({ conectado, sesionActiva, destinoInstalacion }: PwaEs
   const actualizacionBloqueada = actividad.formularioEnEdicion
     || actividad.sincronizacionEnCurso
 
-  const mostrarEstado = !conectado || listaOffline || nuevaVersion || errorPreparacion || actualizacionAplicada
-  const instalarAplicacion = instalacion && conectado && <div className="pwa-install">
+  const anunciarDisponibilidad = mostrarPromocion && listaOffline && conectado
+  const mostrarEstado = !conectado || anunciarDisponibilidad || nuevaVersion || errorPreparacion || actualizacionAplicada
+  const instalarAplicacion = mostrarPromocion && instalacion && conectado && <div className="pwa-install">
     <span>GanadoConecta se puede instalar</span>
     <button className="button button-outline" type="button" onClick={() => void instalar()} disabled={instalando}>
       {instalando ? 'Instalando…' : 'Instalar aplicación'}
@@ -162,7 +164,7 @@ export function PwaEstado({ conectado, sesionActiva, destinoInstalacion }: PwaEs
             : 'Se necesita conexión para verificar la sesión. Las operaciones locales permanecen conservadas y ocultas hasta iniciar sesión con la cuenta autorizada.'}</span>
         </div>
       )}
-      {listaOffline && conectado && (
+      {anunciarDisponibilidad && (
         <div className="pwa-status-message">
           <strong>Aplicación disponible sin conexión</strong>
           <span>Esto no sustituye el inicio de sesión ni los permisos de cada ganadería.</span>

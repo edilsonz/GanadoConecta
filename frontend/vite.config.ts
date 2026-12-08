@@ -25,6 +25,26 @@ export default defineConfig(({ mode }) => {
       changeOrigin: false,
     },
   }
+  const headers = environment.ETAPA2_GOOGLE_PREVIEW === 'true' && https ? {
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "script-src 'self' https://accounts.google.com/gsi/client",
+      "style-src 'self' https://accounts.google.com/gsi/style",
+      // GIS inyecta un elemento de estilo para el contenedor del botón.
+      "style-src-elem 'self' https://accounts.google.com/gsi/style 'unsafe-inline'",
+      "style-src-attr 'unsafe-inline'",
+      "frame-src https://accounts.google.com/gsi/",
+      "connect-src 'self' https://accounts.google.com/gsi/",
+      "img-src 'self' data: blob:",
+      "worker-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join('; '),
+  } : undefined
   return {
     plugins: [
       react(),
@@ -43,6 +63,7 @@ export default defineConfig(({ mode }) => {
     preview: {
       https,
       proxy,
+      headers,
     },
     test: {
       environment: 'happy-dom',
