@@ -4,6 +4,7 @@ import { VistaCuenta } from '../../app/layout/VistaCuenta'
 import { CampoContrasena } from '../../shared/ui/CampoContrasena'
 import { EstadoVisual } from '../../shared/ui/EstadoVisual'
 import { Icono } from '../../shared/ui/Icono'
+import { BotonGoogle } from './BotonGoogle'
 import {
   cerrarSesionRemota,
   ErrorSesion,
@@ -23,6 +24,7 @@ const mensajesError = {
   conexion: 'No fue posible conectar con el servicio. Revisa tu conexión e inténtalo nuevamente.',
   sesion: 'Tu sesión terminó. Vuelve a iniciar sesión para continuar.',
   servicio: 'El acceso no está disponible en este momento. Inténtalo más tarde.',
+  'correo-pendiente': 'Verifica tu correo antes de acceder.',
 } as const
 
 function leerCierrePendiente() {
@@ -47,10 +49,14 @@ type AccesoCuentaProps = {
   onSesionChange: (sesion: SesionActiva | null) => void
   puedeRegistrarse?: boolean
   vistaCuenta?: boolean
+  perfilVisible?: boolean
   destinoSesion?: HTMLElement | null
+  correoDisponible?: boolean
+  googleClientId?: string | null
 }
 
-export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, vistaCuenta = true, destinoSesion }: AccesoCuentaProps) {
+export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, vistaCuenta = true, destinoSesion,
+  correoDisponible, googleClientId, perfilVisible }: AccesoCuentaProps) {
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [restaurando, setRestaurando] = useState(true)
@@ -186,14 +192,14 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
   }
 
   if (sesion) {
-    const cuenta = <section className={vistaCuenta ? 'account-session' : 'account-session account-session-compact'}
-    id="iniciar-sesion" aria-labelledby="login-title">
-    {vistaCuenta ? <h1 id="login-title">Mi cuenta</h1> : <h2 id="login-title">Sesión activa</h2>}
+    const cuenta = <section className={perfilVisible ? 'cuenta-barra' : vistaCuenta ? 'account-session' : 'account-session account-session-compact'}
+    id="iniciar-sesion" aria-labelledby={perfilVisible ? undefined : 'login-title'} aria-label={perfilVisible ? 'Acciones de cuenta' : undefined}>
+    {!perfilVisible && (vistaCuenta ? <h1 id="login-title">Mi cuenta</h1> : <h2 id="login-title">Sesión activa</h2>)}
     {restaurando ? <EstadoVisual tipo="carga">Comprobando tu sesión…</EstadoVisual> :
           <div className="authenticated-view">
-            {sesion.correo
+            {!perfilVisible && (sesion.correo
               ? <p className="session-email">{sesion.correo}</p>
-              : <p className="session-email">Cuenta verificada</p>}
+              : <p className="session-email">Cuenta verificada</p>)}
             <button className="button button-outline logout-button" type="button" onClick={cerrar} disabled={enviando}>
               {destinoSesion && <Icono nombre="salir"/>}
               {enviando ? 'Cerrando sesión…' : 'Cerrar sesión'}
@@ -213,6 +219,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
             {mensajeError && <EstadoVisual tipo="error">{mensajeError}</EstadoVisual>}
             <div className="form-field">
               <label htmlFor="login-correo">Correo electrónico</label>
+              <div className="cuenta-input-icono"><Icono nombre="correo"/>
               <input
                 id="login-correo"
                 name="correo"
@@ -226,6 +233,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
                 disabled={enviando}
                 placeholder="nombre@correo.com"
               />
+              </div>
               {errorCorreo && <span className="field-error" id="login-error-correo">{errorCorreo}</span>}
             </div>
             <div className="form-field">
@@ -244,6 +252,12 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
             </button>
           </form>
         )}
+        {!restaurando && googleClientId && <BotonGoogle clientId={googleClientId} intencion="ACCESO"
+          onResultado={resultado => { if (resultado && 'accessToken' in resultado) onSesionChange(resultado) }}/>}
+        {correoDisponible && <nav aria-label="Ayuda con el acceso" className="cuenta-ayuda">
+          <a href="#recuperar-contrasena">Recuperar contraseña</a>
+          <a href="#verificacion-pendiente">Reenviar verificación</a>
+        </nav>}
         {puedeRegistrarse && <p className="account-alternate">¿Primera vez en GanadoConecta? <a href="#crear-cuenta">Crear cuenta</a></p>}
       </VistaCuenta>
     </section>

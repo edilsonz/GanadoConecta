@@ -7,12 +7,15 @@ import { CatalogoPanel } from '../features/catalogo/CatalogoPanel'
 import { ModeracionPanel } from '../features/catalogo/ModeracionPanel'
 import { AdministracionPanel } from '../features/administracion/AdministracionPanel'
 import { consultarPermisoAdministrativo } from '../features/administracion/administracionApi'
-import type { SesionActiva } from '../features/cuenta/sesionApi'
+import { consultarSesion, ErrorSesion, type SesionActiva } from '../features/cuenta/sesionApi'
 import { bloquearContextosOfflineUsuario } from '../offline/registroAnimalesOffline'
 import marca from '../assets/marca/ganadoconecta-marca.png'
 import { Portada } from './layout/Portada'
 import { VistaCuenta } from './layout/VistaCuenta'
 import { EstadoVisual } from '../shared/ui/EstadoVisual'
+import { CentroCuenta } from '../features/cuenta/CentroCuenta'
+import { cuentaApi, type CapacidadesCuenta, type PerfilCuenta } from '../features/cuenta/cuentasApi'
+import { rutaDeCuenta, RutasCuenta } from '../features/cuenta/RutasCuenta'
 import {
   AccesoOfflineSeguro,
   PwaEstado,
@@ -34,14 +37,18 @@ export default function App() {
   const vista = useSyncExternalStore(observarNavegacion, vistaActual)
   const contenido = useRef<HTMLElement>(null)
   const ultimaVista = useRef(vista)
-  const registroAbierto = import.meta.env.VITE_REGISTRO_PUBLICO !== 'false'
+  const [capacidades, setCapacidades] = useState<CapacidadesCuenta>()
+  const [datosCuenta, setDatosCuenta] = useState<PerfilCuenta>()
+  const perfil = datosCuenta?.usuarioId === sesion?.usuarioId ? datosCuenta : undefined
+  const registroAbierto = import.meta.env.VITE_REGISTRO_PUBLICO !== 'false' && capacidades?.registro !== false
   const puedeRegistrarse = registroAbierto && conectado && !sesion
   const mostrarCatalogo = vista === '#catalogo'
   const token = sesion?.accessToken
   const [permisoAdministracion, setPermisoAdministracion] = useState<string>()
   const puedeAdministrar = conectado && Boolean(token && permisoAdministracion === token)
   const mostrarAdministracion = vista === '#administracion' && puedeAdministrar
-  const vistaExterna = mostrarCatalogo || mostrarAdministracion
+  const mostrarFlujoCuenta = rutaDeCuenta(vista)
+  const vistaExterna = mostrarCatalogo || mostrarAdministracion || mostrarFlujoCuenta
   const mostrarRegistro = !vistaExterna && conectado && !sesion && vista === '#crear-cuenta'
   const mostrarAcceso = !vistaExterna && (sesion ? vista === '#mi-cuenta' : conectado &&
     ['#iniciar-sesion', '#mi-cuenta', '#mis-ganaderias'].includes(vista))
@@ -55,10 +62,38 @@ export default function App() {
     if (!activa && vistaActual() === '#mi-cuenta') window.location.replace('#iniciar-sesion')
   }, [])
   const retirarPermiso = useCallback(() => setPermisoAdministracion(undefined), [])
-  const invalidarSesion = useCallback(() => setSesion(actual => {
+  const invalidarSesion = useCallback((tokenEsperado?: string) => setSesion(actual => {
+    if (tokenEsperado && actual?.accessToken !== tokenEsperado) return actual
     if (actual) void bloquearContextosOfflineUsuario(actual.usuarioId).catch(() => undefined)
     return null
   }), [])
+
+  const revalidarSesionActual = useCallback(async () => {
+    if (!token) return
+    try {
+      await consultarSesion(token)
+    } catch (error) {
+      if (error instanceof ErrorSesion && error.tipo === 'sesion') invalidarSesion(token)
+    }
+  }, [token, invalidarSesion])
+
+  useEffect(() => {
+    if (!conectado) return
+    const abortar = new AbortController()
+    void cuentaApi<CapacidadesCuenta>('/auth/capacidades', 'GET', undefined, undefined, abortar.signal)
+      .then(datos => { if (!abortar.signal.aborted && datos && typeof datos.cuentas === 'boolean') setCapacidades(datos) })
+      .catch(() => undefined)
+    return () => abortar.abort()
+  }, [conectado])
+
+  useEffect(() => {
+    if (!capacidades?.cuentas || !conectado || !token) return
+    const abortar = new AbortController()
+    void cuentaApi<PerfilCuenta>('/cuenta/perfil', 'GET', undefined, token, abortar.signal).then(datos => {
+      if (!abortar.signal.aborted) setDatosCuenta(datos)
+    }).catch(() => undefined)
+    return () => abortar.abort()
+  }, [capacidades?.cuentas, conectado, token, mostrarAcceso])
 
   useEffect(() => {
     if (ultimaVista.current === vista) return
@@ -99,18 +134,34 @@ export default function App() {
         </nav>
       </header>
 
-      <PwaEstado conectado={conectado} sesionActiva={Boolean(sesion)} destinoInstalacion={instalarEn} />
+      <PwaEstado conectado={conectado} sesionActiva={Boolean(sesion)} destinoInstalacion={instalarEn}
+        mostrarPromocion={!mostrarAcceso && !mostrarRegistro && !mostrarFlujoCuenta} />
 
       <main id="contenido" className={espacioActivo ? 'gc-area-productor' : undefined} ref={contenido} tabIndex={-1}>
+        {mostrarFlujoCuenta && (conectado ? <RutasCuenta key={vista} ruta={vista}
+          tokenSesion={sesion?.accessToken} alRevocarSesiones={revalidarSesionActual}/> :
+          <EstadoVisual tipo="error">Conéctate a internet para gestionar tu cuenta.</EstadoVisual>)}
+        {sesion && perfil && conectado && !perfil.correoVerificado && !vistaExterna && (
+          <EstadoVisual>Tu correo aún está sin verificar. <a href="#mi-cuenta">Revisar la seguridad de mi cuenta</a></EstadoVisual>
+        )}
         {mostrarPortada && <>
           <Portada puedeIngresar={conectado} puedeRegistrarse={puedeRegistrarse} />
           {conectado ? <ApiStatus /> : <AccesoOfflineSeguro />}
         </>}
         {(conectado || sesion) && <div hidden={!(mostrarAcceso || (sesion && !vistaExterna))}>
           <AccesoCuenta sesion={sesion} onSesionChange={cambiarSesion} puedeRegistrarse={puedeRegistrarse}
-            vistaCuenta={mostrarAcceso} destinoSesion={espacioActivo ? cuentaEn : null} />
+            vistaCuenta={mostrarAcceso} destinoSesion={espacioActivo ? cuentaEn : null}
+            perfilVisible={Boolean(sesion && perfil && conectado && mostrarAcceso)}
+            correoDisponible={capacidades?.cuentas}
+            googleClientId={mostrarAcceso && !sesion ? capacidades?.googleClientId : undefined} />
+          {sesion && perfil && conectado && mostrarAcceso &&
+            <CentroCuenta key={sesion.usuarioId} sesion={sesion} perfil={perfil} actualizar={setDatosCuenta}
+              cerrar={invalidarSesion} google={capacidades?.googleClientId}
+              claveInicialPorCorreo={capacidades?.claveInicialPorCorreo}/>
+          }
         </div>}
-        {mostrarRegistro && (registroAbierto ? <RegistroCuenta /> : <VistaCuenta tipo="registro">
+        {mostrarRegistro && (registroAbierto ? <RegistroCuenta googleClientId={capacidades?.googleClientId}
+          correoDePrueba={capacidades?.correoDePrueba} /> : <VistaCuenta tipo="registro">
           <h1>Registro cerrado</h1>
           <EstadoVisual>La creación de cuentas está deshabilitada en este entorno.</EstadoVisual>
           <a className="button button-primary" href="#iniciar-sesion">Volver a iniciar sesión</a>

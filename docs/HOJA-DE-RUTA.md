@@ -7,7 +7,7 @@ brechas y el orden recomendado para cerrar requisitos antes de rendimiento e inf
 
 | Módulo | Incrementos disponibles | Trabajo pendiente |
 |---|---|---|
-| 1. Autenticación y perfiles | Registro, sesión y logout online | Actualizar datos personales y de contacto; decidir verificación del correo. |
+| 1. Autenticación y perfiles | Registro, sesión y logout online. [SPEC-13](../specs/SPEC-13-identidad-cuentas/tasks.md) implementa perfil, verificación, recuperación, Google y SMTP en la rama de Etapa 2. El responsable confirmó los cinco mensajes del piloto restringido. | Prueba de ambos métodos con Google real e integración de la etapa. En Etapa 7, remitente propio, configuración SMTP definitiva y autorización separada de la transición de cuentas. |
 | 2. Ganaderías y acceso familiar | Creación, membresías, invitaciones de uso único, roles y revocación | Transferencia de titularidad si se aprueba. |
 | 3. Registro individual y masivo de ganado | Alta individual, ficha y listado; lote online con resultados por fila | Edición de animales y política de conflictos de edición; formatos de importación si se aprueban. |
 | 4. Sanidad, calendario y recordatorios | Vacunas, historial, agenda, recordatorios internos y campañas confirmadas por animal | Captura de baños individuales en la interfaz; anticipación configurable y entrega externa EXT01. |

@@ -19,6 +19,14 @@ const dibujos = {
   flecha: <path d="M4 12h15m-6-6 6 6-6 6"/>,
   mas: <path d="M12 5v14M5 12h14"/>,
   listo: <path d="m5 12 4 4L19 6"/>,
+  correo: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></>,
+  candado: <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></>,
+  visible: <><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></>,
+  oculto: <><path d="M3 3l18 18M9 6.5A10 10 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-4 4m-3 1.5a10 10 0 0 1-3 .5c-6 0-10-6-10-6a16 16 0 0 1 4-4"/></>,
+  escudo: <><path d="M12 22s8-3 8-11V5l-8-3-8 3v6c0 8 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></>,
+  dispositivo: <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
+  sesion: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  enlace: <path d="m10 13 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m2 8a3 3 0 0 0 4 0l4-4a3 3 0 0 0-4-4l-1 1"/>,
   nube: <><path d="M7 18a5 5 0 1 1 .2-10A5.5 5.5 0 0 1 18 9a4.5 4.5 0 1 1 .5 9z"/><path d="m9 14 2 2 4-4"/></>,
 } satisfies Record<string, ReactNode>
 

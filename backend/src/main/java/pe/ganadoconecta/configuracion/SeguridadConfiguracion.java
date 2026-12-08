@@ -78,6 +78,19 @@ public class SeguridadConfiguracion {
                                 "/api/v1/ganaderias/*/animales/*/anuncios/*/fotos").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/ganaderias/*/animales/*/anuncios/*").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/capacidades").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/correo/verificacion/solicitar",
+                                "/api/v1/auth/correo/verificacion/confirmar", "/api/v1/auth/correo/cambio/confirmar",
+                                "/api/v1/auth/contrasena/recuperar", "/api/v1/auth/contrasena/restablecer",
+                                "/api/v1/auth/google/desafio", "/api/v1/auth/google").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/cuenta/perfil", "/api/v1/cuenta/sesiones").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/cuenta/perfil").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/cuenta/correo/verificacion/solicitar",
+                                "/api/v1/cuenta/correo/cambio", "/api/v1/cuenta/contrasena/cambio",
+                                "/api/v1/cuenta/contrasena/establecer", "/api/v1/cuenta/contrasena/establecer/autorizar",
+                                "/api/v1/cuenta/contrasena/establecer/confirmar-correo").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/cuenta/sesiones",
+                                "/api/v1/cuenta/sesiones/*", "/api/v1/cuenta/google").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/registro").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/renovar").permitAll()

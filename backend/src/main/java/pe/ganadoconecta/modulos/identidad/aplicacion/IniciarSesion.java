@@ -27,11 +27,19 @@ public final class IniciarSesion {
     private final Supplier<UUID> ids;
     private final Clock reloj;
     private final String hashSimulado;
+    private final GestionCuenta gestion;
 
     public IniciarSesion(RepositorioCredenciales credenciales, CodificadorContrasena codificador,
             RepositorioSesiones sesiones, GeneradorCredencialesRenovacion renovaciones,
             TokensAcceso tokens, LimiteIntentosLogin limite, Supplier<UUID> ids,
             Clock reloj, String hashSimulado) {
+        this(credenciales, codificador, sesiones, renovaciones, tokens, limite, ids, reloj, hashSimulado, null);
+    }
+
+    public IniciarSesion(RepositorioCredenciales credenciales, CodificadorContrasena codificador,
+            RepositorioSesiones sesiones, GeneradorCredencialesRenovacion renovaciones,
+            TokensAcceso tokens, LimiteIntentosLogin limite, Supplier<UUID> ids,
+            Clock reloj, String hashSimulado, GestionCuenta gestion) {
         this.credenciales = Objects.requireNonNull(credenciales);
         this.codificador = Objects.requireNonNull(codificador);
         this.sesiones = Objects.requireNonNull(sesiones);
@@ -41,6 +49,7 @@ public final class IniciarSesion {
         this.ids = Objects.requireNonNull(ids);
         this.reloj = Objects.requireNonNull(reloj);
         this.hashSimulado = Objects.requireNonNull(hashSimulado);
+        this.gestion = gestion;
     }
 
     public Resultado ejecutar(Comando comando) {
@@ -57,7 +66,7 @@ public final class IniciarSesion {
         boolean coincide = codificador.coincide(contrasena, passwordHash);
         UsuarioAutenticable usuario = encontrado.orElse(null);
 
-        if (usuario == null || !usuario.activo() || !coincide) {
+        if (usuario == null || usuario.passwordHash() == null || !usuario.activo() || !coincide) {
             limite.registrarFallo(claveCorreo, origen, ahora);
             throw new CredencialesInvalidasException();
         }
@@ -68,16 +77,22 @@ public final class IniciarSesion {
                     renovaciones.calcularHuella(comando.tokenRenovacionAnterior()), ahora);
         }
 
+        return gestion == null ? emitir(usuario.id(), usuario.correo().valor(), ahora)
+                : gestion.ingreso(usuario.id(), usuario.passwordHash(),
+                        () -> emitir(usuario.id(), usuario.correo().valor(), ahora));
+    }
+
+    public Resultado emitir(UUID usuario, String correo, Instant ahora) {
         UUID sesionId = ids.get();
         UUID verificadorId = ids.get();
         Instant venceEn = ahora.plus(DURACION_SESION);
         CredencialRenovacion renovacion = renovaciones.generar();
         sesiones.crear(new RepositorioSesiones.NuevaSesion(
-                sesionId, usuario.id(), ahora, venceEn, verificadorId,
+                sesionId, usuario, ahora, venceEn, verificadorId,
                 renovacion.huellaSha256()));
         TokensAcceso.TokenEmitido acceso = tokens.emitir(
-                usuario.id(), sesionId, ahora, ahora.plus(DURACION_TOKEN_ACCESO));
-        return new Resultado(usuario.id(), usuario.correo().valor(), sesionId,
+                usuario, sesionId, ahora, ahora.plus(DURACION_TOKEN_ACCESO));
+        return new Resultado(usuario, correo, sesionId,
                 acceso, renovacion.valor(), venceEn);
     }
 

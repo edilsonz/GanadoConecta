@@ -9,7 +9,6 @@ public record UsuarioAutenticable(
     public UsuarioAutenticable {
         Objects.requireNonNull(id);
         Objects.requireNonNull(correo);
-        Objects.requireNonNull(passwordHash);
         Objects.requireNonNull(estado);
     }
 

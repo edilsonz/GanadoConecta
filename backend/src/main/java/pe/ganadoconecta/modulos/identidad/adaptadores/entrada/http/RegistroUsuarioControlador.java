@@ -15,18 +15,21 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.RegistrarUsuario;
 @RequestMapping("/api/v1/auth")
 public class RegistroUsuarioControlador {
     private final RegistrarUsuario registrarUsuario;
+    private final pe.ganadoconecta.modulos.identidad.aplicacion.GestionCuenta cuentas;
 
-    public RegistroUsuarioControlador(RegistrarUsuario registrarUsuario) {
+    public RegistroUsuarioControlador(RegistrarUsuario registrarUsuario,
+            pe.ganadoconecta.modulos.identidad.aplicacion.GestionCuenta cuentas) {
         this.registrarUsuario = registrarUsuario;
+        this.cuentas = cuentas;
     }
 
     @PostMapping("/registro")
     ResponseEntity<RegistroUsuarioRespuesta> registrar(
             @RequestBody RegistroUsuarioSolicitud solicitud) {
-        RegistrarUsuario.Resultado resultado = registrarUsuario.ejecutar(
-                new RegistrarUsuario.Comando(solicitud.correo(), solicitud.contrasena()));
+        RegistrarUsuario.Resultado resultado = cuentas.registrar(solicitud.correo(), () -> registrarUsuario.ejecutar(
+                new RegistrarUsuario.Comando(solicitud.correo(), solicitud.contrasena())));
         RegistroUsuarioRespuesta respuesta = new RegistroUsuarioRespuesta(
-                resultado.id(), resultado.correo(), resultado.estado());
+                resultado.id(), resultado.correo(), cuentas.politica().activa() ? "PENDIENTE_VERIFICACION" : resultado.estado());
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
                 .body(respuesta);

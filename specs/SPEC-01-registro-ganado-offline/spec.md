@@ -73,6 +73,7 @@ MFA, transferencia de propietario ni administración completa de cuentas; tampoc
 genealogía, tratamientos, campañas, peso, venta, anuncios, IA, notificaciones
 ni fotografías. Esas capacidades siguen en el alcance del producto y necesitan
 otras SPEC. No se crea un microservicio de sincronización.
+La [SPEC-13](../SPEC-13-identidad-cuentas/spec.md) amplía el acceso con identidad de Google, verificación de correo, recuperación, perfil y gestión de sesiones en la rama de Etapa 2. Las sesiones y permisos aprobados aquí siguen vigentes.
 La venta atómica aprobada conserva su significado: estado del animal y cierre
 de anuncios en PostgreSQL, sin pagos ni transacciones comerciales; no se ejecuta aquí.
 

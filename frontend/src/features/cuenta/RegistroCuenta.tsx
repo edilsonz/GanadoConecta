@@ -2,6 +2,8 @@ import { FormEvent, useRef, useState } from 'react'
 import { VistaCuenta } from '../../app/layout/VistaCuenta'
 import { CampoContrasena } from '../../shared/ui/CampoContrasena'
 import { EstadoVisual } from '../../shared/ui/EstadoVisual'
+import { Icono } from '../../shared/ui/Icono'
+import { BotonGoogle } from './BotonGoogle'
 import { ErrorRegistro, registrarCuenta } from './authApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 
@@ -41,13 +43,16 @@ const mensajesError = {
   validacion: 'Revisa los datos indicados antes de continuar.',
 } as const
 
-export function RegistroCuenta() {
+export function RegistroCuenta({ googleClientId, correoDePrueba }: {
+  googleClientId?: string | null; correoDePrueba?: boolean
+} = {}) {
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
   const [errores, setErrores] = useState<ErroresFormulario>({})
   const [mensajeError, setMensajeError] = useState<string | null>(null)
   const [correoCreado, setCorreoCreado] = useState<string | null>(null)
+  const [verificacionPendiente, setVerificacionPendiente] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const envioEnCurso = useRef(false)
   useProteccionActualizacionPwa(
@@ -76,6 +81,7 @@ export function RegistroCuenta() {
     try {
       const cuenta = await registrarCuenta(correo, contrasena)
       setCorreoCreado(cuenta.correo)
+      setVerificacionPendiente(cuenta.estado === 'PENDIENTE_VERIFICACION')
       setCorreo('')
       setContrasena('')
       setConfirmacion('')
@@ -97,20 +103,33 @@ export function RegistroCuenta() {
   return (
     <section id="crear-cuenta" aria-labelledby="register-title">
       <VistaCuenta tipo="registro">
+        {verificacionPendiente || correoCreado ? <div className="cuenta-resultado" role="status">
+          <span className="cuenta-medallon" data-tono={verificacionPendiente ? 'azul' : 'verde'}>
+            <Icono nombre={verificacionPendiente ? 'correo' : 'listo'}/>
+          </span>
+          <h1 id="register-title">{verificacionPendiente ? 'Verifica tu correo para continuar' : 'Cuenta creada correctamente.'}</h1>
+          {correoCreado && <p className="cuenta-direccion">{correoCreado}</p>}
+          <p>{verificacionPendiente ? 'Cuando recibas el mensaje, abre el enlace para confirmar tu dirección. Después podrás iniciar sesión.'
+            : 'Tu sesión no se ha iniciado. Ya puedes entrar con tus credenciales.'}</p>
+          <div className="cuenta-acciones">
+            <a className="button button-primary" href="#iniciar-sesion">Iniciar sesión</a>
+            {verificacionPendiente && <a href="#verificacion-pendiente">Reenviar verificación</a>}
+          </div>
+        </div> : <>
         <h1 id="register-title">Crear cuenta</h1>
-        <p className="account-description">Usa tu correo habitual. Después podrás crear una ganadería o aceptar una invitación familiar.</p>
-        {correoCreado && (
-          <EstadoVisual tipo="exito">
-            <strong>Cuenta creada correctamente.</strong>
-            <p>{correoCreado}</p>
-            <p>Tu sesión no se ha iniciado. <a href="#iniciar-sesion">Iniciar sesión</a></p>
-          </EstadoVisual>
-        )}
+        <p className="account-description">Crea tu ganadería o únete a la de tu familia con una invitación.</p>
         {mensajeError && <EstadoVisual tipo="error">{mensajeError}</EstadoVisual>}
+        {googleClientId && <>
+          <BotonGoogle clientId={googleClientId} intencion="ALTA" onResultado={() => setVerificacionPendiente(true)}/>
+          {correoDePrueba && <p className="cuenta-nota">
+            Mailpit recibe de forma local los mensajes para direcciones .invalid y para las cuentas de prueba autorizadas.
+          </p>}
+        </>}
 
         <form onSubmit={enviar} noValidate aria-busy={enviando}>
           <div className="form-field">
             <label htmlFor="registro-correo">Correo electrónico</label>
+            <div className="cuenta-input-icono"><Icono nombre="correo"/>
             <input
               id="registro-correo"
               name="correo"
@@ -124,6 +143,7 @@ export function RegistroCuenta() {
               disabled={enviando}
               placeholder="nombre@correo.com"
             />
+            </div>
             {errores.correo && <span className="field-error" id="error-correo">{errores.correo}</span>}
           </div>
 
@@ -163,7 +183,8 @@ export function RegistroCuenta() {
             {enviando ? 'Creando cuenta…' : 'Crear mi cuenta'} <span aria-hidden="true">→</span>
           </button>
         </form>
-        {!correoCreado && <p className="account-alternate">¿Ya tienes cuenta? <a href="#iniciar-sesion">Iniciar sesión</a></p>}
+        <p className="account-alternate">¿Ya tienes cuenta? <a href="#iniciar-sesion">Iniciar sesión</a></p>
+        </>}
       </VistaCuenta>
     </section>
   )

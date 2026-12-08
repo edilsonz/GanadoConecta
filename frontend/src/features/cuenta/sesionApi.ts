@@ -7,6 +7,7 @@ export type TipoErrorSesion =
   | 'conexion'
   | 'sesion'
   | 'servicio'
+  | 'correo-pendiente'
 
 export type SesionActiva = {
   usuarioId: string
@@ -96,6 +97,7 @@ export async function iniciarSesion(correo: string, contrasena: string): Promise
     }
     if (response.status === 401) throw new ErrorSesion('credenciales')
     if (response.status === 429) throw new ErrorSesion('limite')
+    if (response.status === 403 && codigoError(body) === 'CORREO_PENDIENTE') throw new ErrorSesion('correo-pendiente')
     if (response.status === 403) throw new ErrorSesion('seguridad')
     throw new ErrorSesion('servicio')
   } catch (error) {

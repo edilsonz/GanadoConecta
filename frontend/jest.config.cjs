@@ -1,6 +1,6 @@
 module.exports = {
   testEnvironment: 'node',
-  testMatch: ['<rootDir>/tests/jest/**/*.jest.cjs'],
+  testMatch: ['**/tests/jest/**/*.jest.cjs'],
   transform: { '^.+\\.ts$': '<rootDir>/tests/jest/typescript.cjs' },
   collectCoverageFrom: [
     'src/features/ganado/formularioAnimal.ts',

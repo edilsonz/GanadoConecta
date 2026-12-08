@@ -89,14 +89,17 @@ describe('Inicio de GanadoConecta', () => {
   })
 
   it('representa un fallo de red sin inventar conexión y permite comprobar otra vez', async () => {
-    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('Red no disponible'))
+    const comprobarSalud = vi.fn().mockRejectedValueOnce(new Error('Red no disponible'))
       .mockResolvedValue({ ok: true, json: async () => ({ status: 'UP' }) })
+    const fetchMock = vi.fn((url: string) => url.endsWith('/api/health')
+      ? comprobarSalud()
+      : Promise.resolve({ ok: true, json: async () => ({ cuentas: false, registro: true }) }))
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
     expect(await screen.findByText('No se pudo comprobar la conexión')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Comprobar de nuevo/ }))
     expect(await screen.findByText('Conexión con el servicio disponible')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(comprobarSalud).toHaveBeenCalledTimes(2)
   })
 
   it('no trata un HTTP fallido como conexión disponible', async () => {

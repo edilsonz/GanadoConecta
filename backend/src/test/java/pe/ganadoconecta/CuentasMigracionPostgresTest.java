@@ -1,0 +1,80 @@
+package pe.ganadoconecta;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@EnabledIfEnvironmentVariable(named = "ETAPA2_MIGRACION_URL",
+        matches = "jdbc:postgresql://127[.]0[.]0[.]1:[0-9]+/ganadoconecta_etapa2_migracion(?:_[a-f0-9]+)?")
+class CuentasMigracionPostgresTest {
+    @Test
+    void conservaIdentidadMembresiaYAnimalAlActualizarDesdeV19() {
+        var ds = new DriverManagerDataSource(System.getenv("ETAPA2_MIGRACION_URL"),
+                System.getenv("POSTGRES_USER"), System.getenv("POSTGRES_PASSWORD"));
+        var v19 = Flyway.configure().dataSource(ds).target("19").cleanDisabled(true).load();
+        v19.migrate();
+        assertThat(v19.info().current().getVersion().getVersion()).isEqualTo("19");
+
+        var jdbc = new JdbcTemplate(ds);
+        var propietario = UUID.randomUUID();
+        var ganaderia = UUID.randomUUID();
+        var animal = UUID.randomUUID();
+        var membresia = UUID.randomUUID();
+        var hash = "$argon2id$v=19$m=16384,t=2,p=1$c2FsdA$Zml4dHVyZQ";
+        new TransactionTemplate(new DataSourceTransactionManager(ds)).executeWithoutResult(status -> {
+            jdbc.update("INSERT INTO identidad.usuario(id,email_normalizado,password_hash) VALUES (?,?,?)",
+                    propietario, "legado-" + propietario + "@example.invalid", hash);
+            jdbc.update("INSERT INTO identidad.ganaderia(id,nombre,propietario_usuario_id) VALUES (?,?,?)",
+                    ganaderia, "Ganadería sintética anterior", propietario);
+            jdbc.update("INSERT INTO identidad.membresia(id,ganaderia_id,usuario_id,rol) VALUES (?,?,?,'PROPIETARIO')",
+                    membresia, ganaderia, propietario);
+            jdbc.update("""
+                    INSERT INTO ganado.animal(id,ganaderia_id,sexo,nombre,creado_por,creado_en)
+                    VALUES (?,?,'HEMBRA','Animal sintético anterior',?,CURRENT_TIMESTAMP)
+                    """, animal, ganaderia, propietario);
+        });
+
+        var vigente = Flyway.configure().dataSource(ds).cleanDisabled(true).load();
+        vigente.migrate();
+        vigente.validate();
+        assertThat(vigente.info().current().getVersion().getVersion()).isEqualTo("24");
+        assertThat(jdbc.queryForObject("SELECT password_hash FROM identidad.usuario WHERE id=?", String.class,
+                propietario)).isEqualTo(hash);
+        assertThat(jdbc.queryForObject("SELECT correo_verificado_en IS NULL FROM identidad.usuario WHERE id=?",
+                Boolean.class, propietario)).isTrue();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM identidad.membresia m JOIN ganado.animal a ON a.ganaderia_id=m.ganaderia_id
+                WHERE m.id=? AND a.id=? AND m.usuario_id=? AND a.creado_por=? AND m.rol='PROPIETARIO'
+                  AND m.estado='ACTIVA' AND a.nombre='Animal sintético anterior'
+                """, Integer.class, membresia, animal, propietario, propietario)).isEqualTo(1);
+
+        new TransactionTemplate(new DataSourceTransactionManager(ds)).executeWithoutResult(status -> {
+            assertThat(acceso(jdbc, propietario)).isTrue();
+            jdbc.update("""
+                    INSERT INTO identidad.activacion_correo(activado_en,transicion_vence_en)
+                    VALUES (CURRENT_TIMESTAMP - interval '1 day', CURRENT_TIMESTAMP + interval '29 days')
+                    """);
+            assertThat(acceso(jdbc, propietario)).isTrue();
+            jdbc.update("""
+                    UPDATE identidad.activacion_correo SET activado_en=CURRENT_TIMESTAMP - interval '30 days',
+                    transicion_vence_en=CURRENT_TIMESTAMP
+                    """);
+            assertThat(acceso(jdbc, propietario)).isFalse();
+            jdbc.update("UPDATE identidad.usuario SET correo_verificado_en=CURRENT_TIMESTAMP WHERE id=?", propietario);
+            assertThat(acceso(jdbc, propietario)).isTrue();
+            status.setRollbackOnly();
+        });
+    }
+
+    private static Boolean acceso(JdbcTemplate jdbc, UUID usuario) {
+        return jdbc.queryForObject("SELECT permitido FROM identidad.estado_acceso_cuenta WHERE id=?",
+                Boolean.class, usuario);
+    }
+}

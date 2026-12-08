@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -18,6 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+import pe.ganadoconecta.modulos.identidad.aplicacion.CuentasIdentidad;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -37,6 +40,36 @@ class IdentidadSchemaIntegrationTest extends SoporteJwtPostgres {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private CuentasIdentidad cuentas;
+
+    @Test
+    @Transactional
+    void calculaReintentoSinReiniciarVentanaNiConsumirCupoAlRechazar() {
+        Instant ahora = Instant.parse("2026-12-06T08:30:30.500Z");
+        byte[] clave = new byte[32];
+        String operacion = "prueba-reintento-identidad";
+        jdbc.update("""
+                INSERT INTO identidad.limite_cuenta(operacion, clave, ventana, envios, ultimo_en)
+                VALUES (?,?,?,20,?)
+                """, operacion, clave, ahora.minusSeconds(3458).atOffset(ZoneOffset.UTC),
+                ahora.minusSeconds(25).atOffset(ZoneOffset.UTC));
+
+        assertThat(cuentas.permitir(operacion, clave, ahora, 20, 0)).isFalse();
+        assertThat(cuentas.segundosParaReintentar(operacion, clave, ahora, 20, 0)).isEqualTo(142);
+        assertThat(cuentas.segundosParaReintentar(operacion, clave, ahora.plusSeconds(2), 20, 0)).isEqualTo(140);
+        assertThat(cuentas.permitir(operacion, clave, ahora.plusSeconds(142), 20, 0)).isTrue();
+
+        jdbc.update("""
+                UPDATE identidad.limite_cuenta SET envios=5, ultimo_en=?
+                WHERE operacion=? AND clave=?
+                """, ahora.plusSeconds(142).atOffset(ZoneOffset.UTC), operacion, clave);
+        Instant durantePausa = ahora.plusMillis(142500);
+        assertThat(cuentas.permitir(operacion, clave, durantePausa, 20, 0)).isFalse();
+        assertThat(cuentas.segundosParaReintentar(operacion, clave, durantePausa, 20, 0)).isEqualTo(2);
+        assertThat(cuentas.permitir(operacion, clave, ahora.plusSeconds(144), 20, 0)).isTrue();
+    }
+
     @Test
     void creaYValidaLasMigracionesVersionadas() {
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
@@ -47,21 +80,29 @@ class IdentidadSchemaIntegrationTest extends SoporteJwtPostgres {
                 WHERE success
                 ORDER BY installed_rank DESC
                 LIMIT 1
-                """, String.class)).isEqualTo("19");
+                """, String.class)).isEqualTo("24");
         assertThat(jdbc.queryForList("""
                 SELECT table_name
                 FROM information_schema.tables
                 WHERE table_schema = 'identidad'
                 ORDER BY table_name
                 """, String.class)).containsExactly(
+                        "activacion_correo",
                         "auditoria_administracion",
                         "auditoria_membresia",
+                        "cambio_correo",
+                        "correo_pendiente_entrega",
+                        "estado_acceso_cuenta",
                         "ganaderia",
+                        "identidad_externa",
+                        "intento_google",
                         "intento_login",
                         "invitacion",
+                        "limite_cuenta",
                         "membresia",
                         "permiso_administracion",
                         "permiso_moderacion",
+                        "prueba_cuenta",
                         "sesion_dispositivo",
                         "usuario",
                         "verificador_renovacion");

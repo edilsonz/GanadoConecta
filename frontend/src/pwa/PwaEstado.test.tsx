@@ -77,6 +77,26 @@ describe('estado e instalación PWA', () => {
     expect(sessionStorage.getItem('ganadoconecta:pwa-actualizacion-aplicada')).toBe('1')
   })
 
+  it('aplaza la promoción durante autenticación y conserva avisos de actualización', () => {
+    let eventos: EventosRegistroPwa | undefined
+    vi.mocked(registrarPwa).mockImplementation(recibidos => {
+      eventos = recibidos
+      return vi.fn()
+    })
+    const { rerender } = render(<PwaEstado conectado sesionActiva={false} mostrarPromocion={false} />)
+    act(() => {
+      eventos?.onListaOffline()
+      eventos?.onNuevaVersion()
+      window.dispatchEvent(new Event('beforeinstallprompt'))
+    })
+    expect(screen.getByText('Nueva versión disponible')).toBeInTheDocument()
+    expect(screen.queryByText('Aplicación disponible sin conexión')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Instalar aplicación' })).not.toBeInTheDocument()
+    rerender(<PwaEstado conectado sesionActiva={false} />)
+    expect(screen.getByText('Aplicación disponible sin conexión')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Instalar aplicación' })).toBeInTheDocument()
+  })
+
   it('confirma una actualización aplicada después de la recarga sin repetir el aviso', () => {
     sessionStorage.setItem('ganadoconecta:pwa-actualizacion-aplicada', '1')
 

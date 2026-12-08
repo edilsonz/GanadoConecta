@@ -134,11 +134,12 @@ public class IdentidadConfiguracion {
     IniciarSesion iniciarSesion(RepositorioCredenciales credenciales,
             CodificadorContrasena codificador, RepositorioSesiones sesiones,
             GeneradorCredencialesRenovacion renovaciones, TokensAcceso tokens,
-            LimiteIntentosLogin limite, Clock reloj) {
+            LimiteIntentosLogin limite, Clock reloj,
+            pe.ganadoconecta.modulos.identidad.aplicacion.GestionCuenta gestion) {
         String hashSimulado = codificador.codificar(
                 "verificacion-sintetica-de-coste-equivalente");
         return new IniciarSesion(credenciales, codificador, sesiones, renovaciones,
-                tokens, limite, UUID::randomUUID, reloj, hashSimulado);
+                tokens, limite, UUID::randomUUID, reloj, hashSimulado, gestion);
     }
 
     @Bean

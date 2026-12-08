@@ -27,6 +27,7 @@ nuevas especificaciones. Reorganizar un borrador no implica aprobarlo.
 | SPEC-10 | [Administración](SPEC-10-administracion-usuarios/spec.md) | [Plan](SPEC-10-administracion-usuarios/plan.md) | [Tareas](SPEC-10-administracion-usuarios/tasks.md) | Consulta y auditoría con permiso de plataforma. Acciones sobre cuentas pendientes de aprobación. |
 | SPEC-11 | [Reportes ganaderos](SPEC-11-reportes-ganaderos/spec.md) | [Plan](SPEC-11-reportes-ganaderos/plan.md) | [Tareas](SPEC-11-reportes-ganaderos/tasks.md) | Agregados sanitarios, reproductivos y de peso con filtros, autorización y evidencia en navegador. |
 | SPEC-12 | [Análisis, alertas y asistente](SPEC-12-analisis-alertas-asistente/spec.md) | [Plan](SPEC-12-analisis-alertas-asistente/plan.md) | [Tareas](SPEC-12-analisis-alertas-asistente/tasks.md) | Análisis descriptivo, avisos de agenda y conversación local sobre registros propios verificados. Corpus y avisos por tendencias pendientes. |
+| SPEC-13 | [Identidad y gestión de cuentas](SPEC-13-identidad-cuentas/spec.md) | [Plan](SPEC-13-identidad-cuentas/plan.md) | [Tareas](SPEC-13-identidad-cuentas/tasks.md) | Flujos locales implementados en la rama de Etapa 2. Google real y SMTP de producción pendientes. |
 
 RF17–RF22 y AC09 forman parte de la documentación base. La SPEC-01 fue
 aprobada el 16 de noviembre de 2026, incluida la rotación de renovación.

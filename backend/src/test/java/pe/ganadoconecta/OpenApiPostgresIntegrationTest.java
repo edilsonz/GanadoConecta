@@ -75,4 +75,17 @@ class OpenApiPostgresIntegrationTest extends SoporteJwtPostgres {
                 .andExpect(jsonPath("$.paths['/api/v1/ganaderias'].post.security[0].cookieCSRF").isArray())
                 .andExpect(jsonPath("$.paths['/api/v1/auth/renovar'].post.security[0].cookieRenovacion").isArray());
     }
+
+    @Test
+    void documentaElContratoDeIdentidadYSusControles() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/v1/auth/contrasena/recuperar'].post.responses['202'].description").isNotEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/contrasena/recuperar'].post.responses['429'].headers['Retry-After']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/cuenta/contrasena/establecer/confirmar-correo'].post.security[0].sesionJWT").isArray())
+                .andExpect(jsonPath("$.paths['/api/v1/cuenta/contrasena/establecer/confirmar-correo'].post.security[0].cookieCSRF").isArray())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/google'].post.security[0].cookieGoogle").isArray())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/google'].post.security[1].sesionJWT").isArray())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/google'].post.responses['200'].content['application/json'].schema.oneOf.length()").value(2))
+                .andExpect(jsonPath("$.paths['/api/v1/auth/google'].post.responses['201'].content").doesNotExist());
+    }
 }

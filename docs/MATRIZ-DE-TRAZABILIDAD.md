@@ -13,7 +13,7 @@ los escenarios EC01–EC13 con decisiones, pruebas y resultados.
 
 | RF | HU asociadas | Actores | Evidencia o alcance pendiente |
 |---|---|---|---|
-| RF01 | HU01, HU22 | ACT01 | [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md) y [SPEC-04](../specs/SPEC-04-acceso-familiar/tasks.md). Perfil pendiente. |
+| RF01 | HU01, HU22 | ACT01 | [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md) y [SPEC-04](../specs/SPEC-04-acceso-familiar/tasks.md) cubren el acceso mínimo y familiar. [SPEC-13](../specs/SPEC-13-identidad-cuentas/tasks.md) cubre verificación, recuperación, perfil, sesiones, primera contraseña (CI08) y piloto SMTP (CI09) en la rama de Etapa 2. Recepción de cinco mensajes Resend confirmada por el responsable. Pendientes el dominio remitente y la activación de producción en Etapa 7, y la comparación de UUID con Google real tras la primera contraseña. |
 | RF02 | HU02, HU21 | ACT01 | [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md), [SPEC-06](../specs/SPEC-06-alta-masiva/tasks.md). Edición pendiente. |
 | RF03 | HU03 | ACT01 | [Sanidad](../specs/SPEC-02-seguimiento-sanitario/tasks.md), [reproducción](../specs/SPEC-03-reproduccion-partos-genealogia/tasks.md), [peso](../specs/SPEC-05-historial-peso/tasks.md). Cobertura productiva parcial. |
 | RF04 | HU04, HU23 | ACT01 | [SPEC-02](../specs/SPEC-02-seguimiento-sanitario/tasks.md) y [SPEC-07](../specs/SPEC-07-calendario-campanas/tasks.md). Baño individual en interfaz pendiente. |
