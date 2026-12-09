@@ -154,3 +154,13 @@
   .account-page-content { padding-block: 0; }
   .account-page-photo { min-height: 155px; }
 }
+
+.site-menu-catalogo { display: none; }
+@media (max-width: 44rem) {
+  .site-header[data-catalogo="true"] { gap: .25rem; justify-content: space-between; padding-block: .3rem; }
+  .site-header[data-catalogo="true"] .brand img { width: 102px; }
+  .site-header[data-catalogo="true"] .site-menu-catalogo { display: inline-flex; min-height: 2.75rem; }
+  .site-header[data-catalogo="true"] nav { flex: 1 0 100%; width: 100%; }
+  .site-header[data-catalogo="true"] nav[data-abierto="false"] { display: none; }
+  .site-header[data-catalogo="true"] nav a[href="#catalogo"] { display: none; }
+}

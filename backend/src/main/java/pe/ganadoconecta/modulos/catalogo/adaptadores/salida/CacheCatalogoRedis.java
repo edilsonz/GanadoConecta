@@ -23,7 +23,7 @@ import pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Pagina;
 public final class CacheCatalogoRedis implements CachePublica {
     private static final Logger LOG = LoggerFactory.getLogger(CacheCatalogoRedis.class);
     private static final long PAUSA_NANOS = Duration.ofSeconds(2).toNanos();
-    private static final String PREFIJO = "gc:catalogo:publico:v1:publicado-desc-id-desc:";
+    private static final String PREFIJO = "gc:catalogo:publico:v2:";
     private final StringRedisTemplate redis;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;

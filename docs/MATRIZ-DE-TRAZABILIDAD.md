@@ -24,10 +24,10 @@ los escenarios EC01–EC13 con decisiones, pruebas y resultados.
 | RF09 | HU09 | ACT01 | [SPEC-12](../specs/SPEC-12-analisis-alertas-asistente/tasks.md). Avisos internos de hoy y vencidos a partir de la agenda. Criterios por tendencias pendientes. |
 | RF10 | HU10 | ACT01 | [SPEC-11](../specs/SPEC-11-reportes-ganaderos/tasks.md). Reportes sanitarios, reproductivos y de peso por ganadería con autorización y fechas inclusivas. |
 | RF11 | HU11 | ACT03 | [SPEC-10](../specs/SPEC-10-administracion-usuarios/tasks.md). Consultas administrativas, estadísticas y auditoría. Acciones sobre cuentas pendientes de aprobación. |
-| RF12 | HU12 | ACT01 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Almacenamiento local de desarrollo. |
-| RF13 | HU13 | ACT02 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Filtros y paginación públicos. |
+| RF12 | HU12 | ACT01 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Gestión privada, vista previa y almacenamiento local de fotos. |
+| RF13 | HU13 | ACT02 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Búsqueda, filtros y paginación públicos, PDP, galería, favoritos y comparación (CA08-05–09). Cierre visual con tabla por atributos, vistas adaptables y foco en diálogos. |
 | RF14 | HU14 | ACT01 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Publicar, pausar y retirar. |
-| RF15 | HU15 | ACT01 | [SPEC-09](../specs/SPEC-09-ventas-moderacion/tasks.md). Venta y cierre transaccionales online. |
+| RF15 | HU15 | ACT01 | [SPEC-09](../specs/SPEC-09-ventas-moderacion/tasks.md). Venta y cierre transaccionales online. La lectura pública comprueba vigencia también en detalle, fotos, favoritos y selección de comparación. |
 | RF16 | HU16, HU17 | ACT01, ACT02, ACT03 | [SPEC-09](../specs/SPEC-09-ventas-moderacion/tasks.md). Recepción deshabilitada mientras se aprueba la política; revisión autorizada y retiro auditado. |
 | RF17 | HU18 | ACT01 | [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md), [sincronización sanitaria](05-preparacion-implementacion/32-sincronizacion-sanitaria-offline.md). Alcance offline parcial. |
 | RF18 | HU19, HU12 | ACT01, ACT02 | [SPEC-03](../specs/SPEC-03-reproduccion-partos-genealogia/tasks.md) y [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Proyección pública limitada y optativa. |

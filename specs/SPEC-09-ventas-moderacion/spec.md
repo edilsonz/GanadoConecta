@@ -13,3 +13,9 @@ ACT01/ACT03, HU15/HU16/HU17, RF15/RF16, AC04/AC05 y ADR-04/ADR-08. ACT02 partici
 | CA09-02 | Roles de la ganadería no otorgan acceso a moderación ni el permiso administrativo da acceso a fichas. |
 | CA09-03 | Retiro administrativo excluye anuncio y fotos, conserva decisión auditada y rechaza cambios incompatibles. |
 | CA09-04 | El reporte requiere motivo y la política pendiente mantiene bloqueada su recepción predeterminada. |
+
+La Etapa 3 reutiliza el estado fuente de SPEC-09. Los anuncios cerrados o
+retirados no forman parte de la PDP pública, fotos, favoritos visibles,
+comparación ni sugerencias. Su disponibilidad pública se comprueba
+en PostgreSQL y el catálogo invalida su revisión en Redis. El permiso de
+moderación sigue siendo independiente de la vista previa del propietario.

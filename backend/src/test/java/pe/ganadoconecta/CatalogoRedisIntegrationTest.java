@@ -90,7 +90,7 @@ class CatalogoRedisIntegrationTest extends SoporteJwtPostgres {
         assertThat(metrica("acierto")).isEqualTo(aciertos + 1);
         assertThat(publico(ubicacion, 2)).doesNotContain(anuncio.toString());
         assertThat(publico(ubicacion + " distinto", 1)).doesNotContain(anuncio.toString());
-        var candidatas = redis.keys("gc:catalogo:publico:v1:*:" + revision() + ":*");
+        var candidatas = redis.keys("gc:catalogo:publico:v2:" + revision() + ":*");
         assertThat(candidatas).hasSize(3);
         assertThat(candidatas.stream().map(redis.opsForValue()::get).anyMatch(
                 valor -> valor != null && valor.contains(anuncio.toString())
@@ -130,13 +130,13 @@ class CatalogoRedisIntegrationTest extends SoporteJwtPostgres {
     }
 
     @Test void unaLecturaEnVueloNoReintroduceUnaPublicacionPausada() throws Exception {
-        var filtros = new Filtros(null, null, null, ubicacion, null, null, 1);
+        var filtros = new Filtros(null, null, null, ubicacion, null, null, 1, null, pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Orden.RECIENTES);
         var origen = new AnunciosPostgres(jdbc);
         var consultada = new CountDownLatch(1);
         var continuar = new CountDownLatch(1);
         try (var trabajadores = Executors.newVirtualThreadPerTaskExecutor()) {
             var inicial = trabajadores.submit(() -> cache.obtener(filtros, () -> {
-                var pagina = new Pagina(origen.buscar(filtros, 21, 0), null);
+                var pagina = origen.buscar(filtros, null);
                 consultada.countDown();
                 esperar(continuar);
                 return pagina;

@@ -76,14 +76,14 @@ describe('Inicio de GanadoConecta', () => {
     expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   })
 
-  it('separa el catálogo del inicio y la cuenta', () => {
+  it('separa el catálogo del inicio y la cuenta', async () => {
     mockHealth()
     render(<App />)
     act(() => {
       window.history.replaceState(null, '', '#catalogo')
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
-    expect(screen.getByRole('region', { name: 'Catálogo público' })).toBeVisible()
+    expect(await screen.findByRole('region', { name: 'Catálogo público' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Crear cuenta' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Catálogo público' })).toHaveAttribute('aria-current', 'page')
   })

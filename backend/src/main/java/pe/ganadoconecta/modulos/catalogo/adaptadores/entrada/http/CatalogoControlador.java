@@ -22,6 +22,7 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.AccesoGanaderiaDenegadoExce
 @Profile("postgres")
 public class CatalogoControlador {
     private static final String ANUNCIOS="/ganaderias/{g}/animales/{animal}/anuncios";
+    private static final String FAVORITOS="/cuenta/favoritos-catalogo";
     private final CatalogoAnuncios catalogo;
     public CatalogoControlador(CatalogoAnuncios catalogo) { this.catalogo = catalogo; }
 
@@ -29,16 +30,62 @@ public class CatalogoControlador {
     ResponseEntity<Pagina> buscar(@RequestParam(required=false) Categoria categoria,
             @RequestParam(required=false) Sexo sexo, @RequestParam(required=false) String raza,
             @RequestParam(required=false) String ubicacion, @RequestParam(required=false) BigDecimal minimo,
-            @RequestParam(required=false) BigDecimal maximo, @RequestParam(defaultValue="1") int pagina) {
+            @RequestParam(required=false) BigDecimal maximo, @RequestParam(defaultValue="1") int pagina,
+            @RequestParam(required=false) String q, @RequestParam(defaultValue="RECIENTES") Orden orden) {
         return respuesta(200, catalogo.buscar(new Filtros(categoria, sexo, CatalogoAnuncios.texto(raza,100,false),
                 CatalogoAnuncios.texto(ubicacion,100,false), CatalogoAnuncios.precio(minimo,false),
-                CatalogoAnuncios.precio(maximo,false),pagina)));
+                CatalogoAnuncios.precio(maximo,false),pagina,CatalogoAnuncios.texto(q,120,false),orden)));
+    }
+
+    @GetMapping("/catalogo/{anuncio}")
+    ResponseEntity<Detalle> detalle(@PathVariable UUID anuncio) {
+        return respuesta(200,catalogo.detalle(anuncio));
+    }
+
+    @GetMapping("/catalogo/seleccion")
+    ResponseEntity<List<Publico>> seleccion(@RequestParam List<UUID> anuncios) {
+        return respuesta(200,catalogo.seleccion(anuncios));
+    }
+
+    @GetMapping(FAVORITOS)
+    ResponseEntity<Pagina> favoritos(@AuthenticationPrincipal IdentidadAutenticada i,
+            @RequestParam(defaultValue="1") int pagina) {
+        return respuesta(200,catalogo.favoritos(i.usuarioId(),pagina));
+    }
+
+    @GetMapping(FAVORITOS+"/estado")
+    ResponseEntity<List<UUID>> estadoFavoritos(@AuthenticationPrincipal IdentidadAutenticada i,
+            @RequestParam List<UUID> anuncios) {
+        return respuesta(200,catalogo.estadoFavoritos(i.usuarioId(),anuncios));
+    }
+
+    @PutMapping(FAVORITOS+"/{anuncio}")
+    ResponseEntity<Void> guardarFavorito(@AuthenticationPrincipal IdentidadAutenticada i,@PathVariable UUID anuncio) {
+        catalogo.guardarFavorito(i.usuarioId(),anuncio);
+        return respuesta(204,null);
+    }
+
+    @DeleteMapping(FAVORITOS+"/{anuncio}")
+    ResponseEntity<Void> retirarFavorito(@AuthenticationPrincipal IdentidadAutenticada i,@PathVariable UUID anuncio) {
+        catalogo.retirarFavorito(i.usuarioId(),anuncio);
+        return respuesta(204,null);
+    }
+
+    @GetMapping(ANUNCIOS+"/{id}/vista-previa")
+    ResponseEntity<Publico> vistaPrevia(@PathVariable UUID g,@PathVariable UUID animal,@PathVariable UUID id,
+            @AuthenticationPrincipal IdentidadAutenticada i) {
+        return respuesta(200,catalogo.vistaPrevia(ambito(g,animal,i),id));
+    }
+
+    @GetMapping(ANUNCIOS+"/{id}/fotos/{foto}")
+    ResponseEntity<byte[]> fotoPrivada(@PathVariable UUID g,@PathVariable UUID animal,@PathVariable UUID id,
+            @PathVariable UUID foto,@AuthenticationPrincipal IdentidadAutenticada i) {
+        return jpeg(catalogo.fotoPrivada(ambito(g,animal,i),id,foto));
     }
 
     @GetMapping("/catalogo/{anuncio}/fotos/{foto}")
     ResponseEntity<byte[]> foto(@PathVariable UUID anuncio,@PathVariable UUID foto) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
-                .body(catalogo.fotoPublica(anuncio,foto));
+        return jpeg(catalogo.fotoPublica(anuncio,foto));
     }
 
     @GetMapping(ANUNCIOS)
@@ -87,6 +134,10 @@ public class CatalogoControlador {
 
     @ExceptionHandler(AccesoGanaderiaDenegadoException.class)
     ResponseEntity<Void> denegado() { return respuesta(403,null); }
+
+    private static ResponseEntity<byte[]> jpeg(byte[] cuerpo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG).body(cuerpo);
+    }
 
     private static <T> ResponseEntity<T> respuesta(int estado,T cuerpo) {
         return ResponseEntity.status(estado).cacheControl(CacheControl.noStore()).body(cuerpo);

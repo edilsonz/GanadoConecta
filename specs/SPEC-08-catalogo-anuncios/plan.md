@@ -24,3 +24,15 @@ de una pausa breve, se consulta PostgreSQL y se reintenta Redis en una
 lectura posterior. Se miden aciertos, ausencias, fallos y omisiones.
 Los archivos de fotos, las fichas privadas, las sesiones y las credenciales
 quedan fuera. Las fotos conservan su verificación individual en PostgreSQL.
+
+## Contrato · Etapa 3
+
+- `GET /api/v1/catalogo` añade `q` (hasta 120 caracteres), `orden` (RECIENTES, PRECIO_ASC, PRECIO_DESC) y `total`. Se conservan páginas de veinte entradas (hasta la 500) y `siguientePagina`. En empate de precio se usa fecha de publicación y, como desempate final, UUID. Redis identifica la versión de la proyección y todos los parámetros.
+- `GET /api/v1/catalogo/{anuncio}` devuelve `anuncio` y `relacionados`. Los relacionados comparten categoría, se ordenan por fecha e ID y excluyen el anuncio consultado. Detalle y fotos verifican vigencia en PostgreSQL. `GET /api/v1/catalogo/seleccion?anuncios=` recupera en lote hasta veinte UUID y omite los anuncios no públicos. El comparador limita la selección a tres.
+- `GET /api/v1/cuenta/favoritos-catalogo?pagina=`, `GET /api/v1/cuenta/favoritos-catalogo/estado?anuncios=` y `PUT|DELETE /api/v1/cuenta/favoritos-catalogo/{anuncio}` usan identidad de sesión. Las escrituras exitosas devuelven 204. Guardar un anuncio no público devuelve 404.
+- En la ruta privada se añade `GET /{id}/vista-previa` y `GET /{id}/fotos/{foto}` con autorización vigente de propietario. Las respuestas públicas y privadas son `no-store`.
+- V25 añade favoritos e índices parciales de precio sobre publicaciones. Búsqueda literal parametrizada sin nuevo servicio de búsqueda.
+
+### Presentación y carga del refinamiento
+
+El frontend difiere los módulos de catálogo, ganadería y administración. El Service Worker incluye los fragmentos estáticos y deja las API y fotografías fuera de caché. La actualización conserva la confirmación del usuario. Las miniaturas mantienen su tamaño mientras se descargan y se muestran después de descodificar. Se conserva el ajuste completo de la imagen ampliada y la autorización de la vista previa privada. El refinamiento respeta rutas, esquemas REST y caché Redis vigentes.
