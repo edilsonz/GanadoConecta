@@ -65,7 +65,7 @@ public class SeguridadConfiguracion {
                         "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/swagger-config").permitAll();
             }
             authorize.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/catalogo", "/api/v1/catalogo/*/fotos/*",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/catalogo", "/api/v1/catalogo/*", "/api/v1/catalogo/*/fotos/*",
                                 "/api/v1/catalogo/reportes-disponibles").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/moderacion/reportes").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/administracion/acceso",
@@ -76,7 +76,13 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/*/anuncios",
                                 "/api/v1/ganaderias/*/animales/*/anuncios/*/estado",
                                 "/api/v1/ganaderias/*/animales/*/anuncios/*/fotos").authenticated()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/ganaderias/*/animales/*/anuncios/*").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/cuenta/favoritos-catalogo",
+                                "/api/v1/cuenta/favoritos-catalogo/estado",
+                                "/api/v1/ganaderias/*/animales/*/anuncios/*/vista-previa",
+                                "/api/v1/ganaderias/*/animales/*/anuncios/*/fotos/*").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/cuenta/favoritos-catalogo/*",
+                                "/api/v1/ganaderias/*/animales/*/anuncios/*").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/cuenta/favoritos-catalogo/*").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/capacidades").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/correo/verificacion/solicitar",

@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiStatus } from './ApiStatus'
 import { AccesoCuenta } from '../features/cuenta/AccesoCuenta'
-import { GanaderiasPanel } from '../features/ganaderias/GanaderiasPanel'
 import { RegistroCuenta } from '../features/cuenta/RegistroCuenta'
-import { CatalogoPanel } from '../features/catalogo/CatalogoPanel'
-import { ModeracionPanel } from '../features/catalogo/ModeracionPanel'
-import { AdministracionPanel } from '../features/administracion/AdministracionPanel'
+import { esRutaCatalogo } from '../features/catalogo/rutasCatalogo'
 import { consultarPermisoAdministrativo } from '../features/administracion/administracionApi'
 import { consultarSesion, ErrorSesion, type SesionActiva } from '../features/cuenta/sesionApi'
 import { bloquearContextosOfflineUsuario } from '../offline/registroAnimalesOffline'
@@ -22,6 +19,11 @@ import {
   useEstadoConexion,
 } from '../pwa/PwaEstado'
 
+const CatalogoPanel = lazy(() => import('../features/catalogo/CatalogoPanel').then(m => ({ default: m.CatalogoPanel })))
+const GanaderiasPanel = lazy(() => import('../features/ganaderias/GanaderiasPanel').then(m => ({ default: m.GanaderiasPanel })))
+const ModeracionPanel = lazy(() => import('../features/catalogo/ModeracionPanel').then(m => ({ default: m.ModeracionPanel })))
+const AdministracionPanel = lazy(() => import('../features/administracion/AdministracionPanel').then(m => ({ default: m.AdministracionPanel })))
+
 function observarNavegacion(cambio: () => void) {
   window.addEventListener('hashchange', cambio)
   return () => window.removeEventListener('hashchange', cambio)
@@ -36,13 +38,16 @@ export default function App() {
   const conectado = useEstadoConexion()
   const vista = useSyncExternalStore(observarNavegacion, vistaActual)
   const contenido = useRef<HTMLElement>(null)
+  const menu = useRef<HTMLButtonElement>(null)
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [productorMontado, setProductorMontado] = useState(false)
   const ultimaVista = useRef(vista)
   const [capacidades, setCapacidades] = useState<CapacidadesCuenta>()
   const [datosCuenta, setDatosCuenta] = useState<PerfilCuenta>()
   const perfil = datosCuenta?.usuarioId === sesion?.usuarioId ? datosCuenta : undefined
   const registroAbierto = import.meta.env.VITE_REGISTRO_PUBLICO !== 'false' && capacidades?.registro !== false
   const puedeRegistrarse = registroAbierto && conectado && !sesion
-  const mostrarCatalogo = vista === '#catalogo'
+  const mostrarCatalogo = esRutaCatalogo(vista)
   const token = sesion?.accessToken
   const [permisoAdministracion, setPermisoAdministracion] = useState<string>()
   const puedeAdministrar = conectado && Boolean(token && permisoAdministracion === token)
@@ -54,6 +59,8 @@ export default function App() {
     ['#iniciar-sesion', '#mi-cuenta', '#mis-ganaderias'].includes(vista))
   const mostrarPortada = !sesion && !vistaExterna && !mostrarRegistro && !mostrarAcceso
   const espacioActivo = Boolean(sesion && cuentaEn && !vistaExterna && !mostrarAcceso)
+  const mostrarProductor = Boolean(sesion && !vistaExterna && !mostrarAcceso)
+  useEffect(() => { if (mostrarProductor) setProductorMontado(true) }, [mostrarProductor])
   const cambiarSesion = useCallback((activa: SesionActiva | null) => {
     setSesion(activa)
     if (activa && ['#iniciar-sesion', '#crear-cuenta'].includes(vistaActual())) {
@@ -67,6 +74,8 @@ export default function App() {
     if (actual) void bloquearContextosOfflineUsuario(actual.usuarioId).catch(() => undefined)
     return null
   }), [])
+
+  const invalidarSesionCatalogo = useCallback(() => invalidarSesion(token), [invalidarSesion, token])
 
   const revalidarSesionActual = useCallback(async () => {
     if (!token) return
@@ -98,6 +107,7 @@ export default function App() {
   useEffect(() => {
     if (ultimaVista.current === vista) return
     ultimaVista.current = vista
+    setMenuAbierto(false)
     contenido.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [vista])
@@ -116,11 +126,18 @@ export default function App() {
         event.preventDefault()
         contenido.current?.focus()
       }}>Ir al contenido</a>
-      <header className="site-header" data-autenticado={Boolean(sesion)} hidden={espacioActivo}>
+      <header className="site-header" data-autenticado={Boolean(sesion)} data-catalogo={mostrarCatalogo}
+        hidden={espacioActivo} onKeyDown={e => {
+          if (menuAbierto && e.key === 'Escape') { setMenuAbierto(false); menu.current?.focus() }
+        }}>
         <a className="brand" href={sesion ? '#mis-ganaderias' : '#inicio'} aria-label="GanadoConecta, inicio">
           <img src={marca} alt="" width="392" height="180" />
         </a>
-        <nav aria-label="Navegación principal">
+        {mostrarCatalogo && <button type="button" ref={menu} className="site-menu-catalogo button button-outline"
+          aria-expanded={menuAbierto} aria-controls="site-nav" onClick={() => setMenuAbierto(!menuAbierto)}>Menú</button>}
+        <nav id="site-nav" aria-label="Navegación principal" data-abierto={menuAbierto} onClick={e => {
+          if ((e.target as HTMLElement).closest('a')) setMenuAbierto(false)
+        }}>
           <a href={sesion ? '#mis-ganaderias' : '#inicio'}
             aria-current={mostrarPortada || (sesion && !vistaExterna && !mostrarAcceso) ? 'page' : undefined}>{sesion ? 'Mi ganadería' : 'Inicio'}</a>
           <a href={sesion ? '#mi-cuenta' : '#iniciar-sesion'} aria-current={mostrarAcceso ? 'page' : undefined}>
@@ -135,7 +152,8 @@ export default function App() {
       </header>
 
       <PwaEstado conectado={conectado} sesionActiva={Boolean(sesion)} destinoInstalacion={instalarEn}
-        mostrarPromocion={!mostrarAcceso && !mostrarRegistro && !mostrarFlujoCuenta} />
+        mostrarPromocion={!mostrarAcceso && !mostrarRegistro && !mostrarFlujoCuenta}
+        mostrarAvisoOffline={!mostrarCatalogo} />
 
       <main id="contenido" className={espacioActivo ? 'gc-area-productor' : undefined} ref={contenido} tabIndex={-1}>
         {mostrarFlujoCuenta && (conectado ? <RutasCuenta key={vista} ruta={vista}
@@ -167,14 +185,21 @@ export default function App() {
           <a className="button button-primary" href="#iniciar-sesion">Volver a iniciar sesión</a>
         </VistaCuenta>)}
         {sesion && <div hidden={vistaExterna || mostrarAcceso}>
+          {(mostrarProductor || productorMontado) && <Suspense fallback={<p role="status">Abriendo mi ganadería…</p>}>
           <GanaderiasPanel key={sesion.usuarioId} sesion={sesion} conectado={conectado} onSesionInvalida={invalidarSesion}
             asignarCuenta={setCuentaEn} puedeAdministrar={puedeAdministrar} />
-          {conectado && <ModeracionPanel key={sesion.usuarioId} token={sesion.accessToken} onSesionInvalida={invalidarSesion} />}
+          {conectado && !vistaExterna && !mostrarAcceso && <ModeracionPanel key={sesion.usuarioId}
+            token={sesion.accessToken} onSesionInvalida={invalidarSesion} />}
+          </Suspense>}
         </div>}
-        {mostrarAdministracion && sesion && <AdministracionPanel key={sesion.usuarioId}
-          token={sesion.accessToken} onSesionInvalida={invalidarSesion} onPermisoPerdido={retirarPermiso} />}
+        {mostrarAdministracion && sesion && <Suspense fallback={<p role="status">Abriendo administración…</p>}>
+          <AdministracionPanel key={sesion.usuarioId} token={sesion.accessToken}
+            onSesionInvalida={invalidarSesion} onPermisoPerdido={retirarPermiso} />
+        </Suspense>}
         {mostrarCatalogo && (conectado
-          ? <CatalogoPanel token={sesion?.accessToken} />
+          ? <Suspense fallback={<p role="status">Abriendo catálogo…</p>}>
+              <CatalogoPanel key={sesion?.usuarioId ?? 'visitante'} token={token} hash={vista} alExpirar={invalidarSesionCatalogo} />
+            </Suspense>
           : <section className="project-section" id="catalogo"><h1>Catálogo público</h1>
               <p>Conéctate a internet para consultar las publicaciones.</p></section>)}
       </main>

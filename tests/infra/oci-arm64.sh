@@ -78,9 +78,9 @@ worker=$(https sw.js)
 grep -Fq precacheAndRoute <<<"$worker"
 
 psql() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ganadoconecta "$@"; }
-comprobacion='migraciones Flyway V1–V19'
+comprobacion='migraciones Flyway V1–V25'
 test "$(psql -c 'SELECT count(*) FROM flyway_schema_history WHERE NOT success')" = 0
-test "$(psql -c "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','19')")" = 2
+test "$(psql -c "SELECT count(DISTINCT version) FROM flyway_schema_history WHERE success AND version IN (SELECT generate_series(1,25)::text)")" = 25
 comprobacion='rol PostgreSQL sin privilegio de superusuario'
 test "$(psql -c "SELECT rolsuper FROM pg_roles WHERE rolname='ganadoconecta_app'")" = f
 
@@ -90,7 +90,7 @@ comprobacion='escritura de la API pública en la caché Redis'
 keys=
 for intento in {1..6}; do
     https api/v1/catalogo >/dev/null
-    keys=$(dc exec -T redis sh -ec 'REDISCLI_AUTH=$(cat /run/secrets/redis_password) redis-cli --scan --pattern "gc:catalogo:publico:v1:*"')
+    keys=$(dc exec -T redis sh -ec 'REDISCLI_AUTH=$(cat /run/secrets/redis_password) redis-cli --scan --pattern "gc:catalogo:publico:v2:*"')
     if [[ -n "$keys" ]]; then break; fi
     # El adaptador espera dos segundos tras un fallo de conexión.
     sleep 2

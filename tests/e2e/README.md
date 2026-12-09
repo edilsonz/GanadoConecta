@@ -116,3 +116,46 @@ pública se fijó en el perfil aislado. Las primeras corridas detectaron la
 necesidad de renovar el CSRF en el arnés y de medir el ancho útil con la barra
 vertical. Quedan pendientes moderación con cuenta autorizada, accesibilidad
 con lector de pantalla, dispositivos físicos y E2E offline.
+
+## Etapa 3 · catálogo y PDP
+
+En el worktree de Etapa 3, usa PostgreSQL y Redis dedicados en loopback.
+El lanzador espera los contenedores `gc-etapa3-pg` (15445, rol `etapa3`) y
+`gc-etapa3-redis` (16384), ambos en estado saludable. La base de revisión
+`ganadoconecta_e2e_etapa3` debe existir en ese PostgreSQL. El lanzador lee la
+configuración local del contenedor, usa claves de desarrollo externas,
+sirve el backend en 18094 y la PWA compilada en 15189. El correo y Google
+están desactivados en este entorno sintético. Desde la raíz:
+
+```powershell
+mvn.cmd -f backend/pom.xml -DskipTests package
+npm.cmd --prefix frontend run build
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/e2e/iniciar-catalogo-etapa3.ps1 -ApiDocs
+$env:GC_E2E_DB = 'ganadoconecta_e2e_etapa3'
+$env:GC_E2E_URL = 'https://127.0.0.1:15189'
+$env:GC_E2E_CERT = Join-Path $env:USERPROFILE '.ganadoconecta/dev-secrets/vite-local.crt'
+node tests/e2e/recorridos.mjs etapa3
+```
+
+El arnés genera datos sintéticos por ejecución. Las imágenes en el recorrido
+de Etapa 3 son recursos de marca generados con IA, identificados como
+ilustraciones dentro de la publicación sintética. Las capturas van a
+`.cache/etapa3-local/galeria-final/` y el arnés no hace envíos externos. Las capturas esperan a que las imágenes visibles estén decodificadas. El recorrido emula 320, 390, 768, 1024, 1440 y 1920 px.
+`GC_E2E_GUARDAR_CUENTA=true` guarda las credenciales sintéticas de la última
+validación exitosa dentro de `.cache/etapa3-local/`, con contraseña DPAPI.
+
+Para revisar como propietario, en la misma sesión de Windows que ejecutó
+el arnés, abre `https://127.0.0.1:15189/#iniciar-sesion`. Estos comandos
+leen únicamente la cuenta sintética del worktree y copian la contraseña
+al portapapeles sin imprimirla:
+
+```powershell
+$revision = Get-Content .cache/etapa3-local/cuenta-revision.local.json -Raw | ConvertFrom-Json
+$revision.correo
+$secreto = ConvertTo-SecureString $revision.claveDpapi
+Set-Clipboard -Value ([System.Net.NetworkCredential]::new('', $secreto).Password)
+```
+
+Después de pegarla en Chrome, puedes limpiar el portapapeles con
+`Set-Clipboard -Value ''`. Selecciona la ganadería E2E y abre la pestaña
+Anuncios desde la ficha de un animal.

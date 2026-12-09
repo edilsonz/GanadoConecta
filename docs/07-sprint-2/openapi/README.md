@@ -59,3 +59,10 @@ El exportador usa una credencial efímera interna para inicializar el contrato.
 El esquema contiene el nombre del encabezado y sus requisitos sin incluir
 valores de autenticación. La validación del contrato y los errores controlados
 se ejecutan sin necesidad de GPU, modelo ni servicios externos.
+
+La copia Spring incluye la ampliación de catálogo de SPEC-08 para la Etapa 3.
+Ver el [contrato del incremento](../../../specs/SPEC-08-catalogo-anuncios/plan.md#contrato--etapa-3)
+para los parámetros de búsqueda, detalle, selección, favoritos y vista previa.
+
+El refinamiento visual de la Etapa 3 conserva el contrato HTTP del catálogo.
+Se validaron el documento JSON registrado y los endpoints de documentación de Spring.

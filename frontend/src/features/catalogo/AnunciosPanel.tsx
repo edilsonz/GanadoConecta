@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { rutaAnuncios, sol, type AnuncioPrivado, type DatosAnuncio } from './catalogoApi'
 import { ErrorSolicitudPrivada, solicitudPrivada } from '../../shared/api/solicitudPrivada'
+import { VistaPreviaAnuncio } from './VistaPreviaAnuncio'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 
 type Props = { ganaderiaId: string; animalId: string; token: string; onSesionInvalida: () => void; vendido?: boolean }
@@ -12,6 +13,8 @@ const etiquetas = { BORRADOR:'Borrador', PUBLICADO:'Publicado', PAUSADO:'Pausado
 export function AnunciosPanel(p: Props) {
   const ruta = rutaAnuncios(p.ganaderiaId,p.animalId)
   const [items, setItems] = useState<AnuncioPrivado[]>()
+  const [previa, setPrevia] = useState<{ anuncio: AnuncioPrivado; modo: 'tarjeta' | 'detalle' }>()
+  const disparadorPrevia = useRef<HTMLButtonElement>(null)
   const [editar, setEditar] = useState<AnuncioPrivado>()
   const [form, setForm] = useState(inicial)
   const [autorizaContacto, setAutorizaContacto] = useState(false)
@@ -55,8 +58,9 @@ export function AnunciosPanel(p: Props) {
       await cargar()
     })
   }
-  return <details className="health-history" onToggle={e => {
+  return <><details className="health-history anuncio-gestion" onToggle={e => {
     if (e.currentTarget.open) void ejecutar(cargar)
+    else setPrevia(undefined)
   }}>
     <summary>Anuncios de este animal</summary>
     <button type="button" className="button button-outline" disabled={ocupado}
@@ -65,6 +69,14 @@ export function AnunciosPanel(p: Props) {
     {items?.length === 0 && <p>Aún no hay anuncios para este animal.</p>}
     <div className="catalog-grid">{items?.map(a => <article className="reader-note" key={a.id}>
       <strong>{a.datos.titulo}</strong><p>{etiquetas[a.estado]} · {sol.format(Number(a.datos.precioPen))} · {a.fotos.length} fotos</p>
+      <div className="catalog-actions">
+        <button className="button button-outline" type="button" disabled={ocupado}
+          aria-haspopup="dialog" onClick={e => { disparadorPrevia.current = e.currentTarget; setPrevia({ anuncio: a, modo: 'tarjeta' }) }}>
+          Vista previa de tarjeta</button>
+        <button className="button button-outline" type="button" disabled={ocupado}
+          aria-haspopup="dialog" onClick={e => { disparadorPrevia.current = e.currentTarget; setPrevia({ anuncio: a, modo: 'detalle' }) }}>
+          Vista previa de la ficha</button>
+      </div>
       {!p.vendido && a.estado !== 'RETIRADO' && a.estado !== 'CERRADO_VENTA' && <>
         <div className="catalog-actions">
           <button className="button button-outline" type="button" disabled={ocupado} onClick={() => {
@@ -78,7 +90,7 @@ export function AnunciosPanel(p: Props) {
                   await solicitudPrivada(`${ruta}/${a.id}/estado`,p.token,'POST',{ accion, version:a.version })
                   await cargar()
                 })
-              }}>{accion === 'PUBLICAR' ? 'Publicar' : accion === 'PAUSAR' ? 'Pausar' : 'Retirar'}</button>)}
+              }}>{accion === 'PUBLICAR' ? a.estado === 'PAUSADO' ? 'Reactivar' : 'Publicar' : accion === 'PAUSAR' ? 'Pausar' : 'Retirar'}</button>)}
         </div>
         {a.fotos.length < 5 && <label className="form-field">Añadir foto JPEG o PNG
           <input type="file" accept="image/jpeg,image/png" disabled={ocupado} onChange={e => {
@@ -97,7 +109,7 @@ export function AnunciosPanel(p: Props) {
     </article>)}</div>
     {!p.vendido && <form className="animal-form" onSubmit={guardar}>
       <h4>{editar ? 'Editar anuncio' : 'Preparar un anuncio'}</h4>
-      <p>Los datos del anuncio y sus fotos serán públicos al publicarlo. Indica solo una ubicación general.</p>
+      <p>Publicamos el título, características, precio, ubicación general y fotos. El contacto y la genealogía se muestran solo si los autorizas.</p>
       <fieldset disabled={ocupado}>
         <div className="animal-fields-grid">
           {([['titulo','Título',120],['ubicacionGeneral','Ubicación general',100]] as const).map(([campo,etiqueta,max]) =>
@@ -108,6 +120,7 @@ export function AnunciosPanel(p: Props) {
         </div>
         <label className="form-field">Características públicas<textarea required maxLength={1000}
           value={form.caracteristicas} onChange={e => cambiar('caracteristicas',e.target.value)} /></label>
+        <h5>Contacto y genealogía opcionales</h5>
         <label className="checkbox-field"><input type="checkbox" checked={autorizaContacto}
           onChange={e => setAutorizaContacto(e.target.checked)} />Autorizo publicar el contacto indicado</label>
         {autorizaContacto && <label className="form-field">Contacto público<input required maxLength={180}
@@ -119,4 +132,7 @@ export function AnunciosPanel(p: Props) {
       {editar && <button className="button button-outline" type="button" onClick={limpiar}>Cancelar edición</button>}
     </form>}
   </details>
+    {previa && <VistaPreviaAnuncio ruta={`${ruta}/${previa.anuncio.id}`} token={p.token} modo={previa.modo}
+      alCerrar={() => { setPrevia(undefined); disparadorPrevia.current?.focus() }} />}
+  </>
 }

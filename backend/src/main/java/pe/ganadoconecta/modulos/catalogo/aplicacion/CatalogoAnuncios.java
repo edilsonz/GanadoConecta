@@ -28,9 +28,11 @@ public final class CatalogoAnuncios {
     public record Publico(UUID id, String titulo, String caracteristicas, String categoria, String raza,
             String sexo, String ubicacionGeneral, BigDecimal precioPen, String contacto,
             List<Progenitor> genealogia, List<UUID> fotos) {}
-    public record Pagina(List<Publico> items, Integer siguientePagina) {}
+    public enum Orden { RECIENTES, PRECIO_ASC, PRECIO_DESC }
+    public record Pagina(List<Publico> items, Integer siguientePagina, long total) {}
+    public record Detalle(Publico anuncio, List<Publico> relacionados) {}
     public record Filtros(Categoria categoria, Sexo sexo, String raza, String ubicacion,
-            BigDecimal minimo, BigDecimal maximo, int pagina) {}
+            BigDecimal minimo, BigDecimal maximo, int pagina, String q, Orden orden) {}
     public record Ambito(UUID ganaderia, UUID animal, UUID actor, UUID sesion) {}
 
     public interface Repositorio {
@@ -42,7 +44,14 @@ public final class CatalogoAnuncios {
         void estado(UUID id, Estado estado, Instant ahora);
         void agregarFoto(UUID anuncio, UUID foto, int bytes, Instant ahora);
         boolean fotoPublica(UUID anuncio, UUID foto);
-        List<Publico> buscar(Filtros filtros, int limite, int desplazamiento);
+        Pagina buscar(Filtros filtros, UUID favoritoDe);
+        Publico publico(UUID anuncio);
+        Publico vistaPrevia(UUID ganaderia, UUID animal, UUID anuncio);
+        List<Publico> relacionados(Publico anuncio);
+        List<Publico> seleccion(List<UUID> anuncios);
+        boolean guardarFavorito(UUID actor, UUID anuncio);
+        void retirarFavorito(UUID actor, UUID anuncio);
+        List<UUID> favoritosVisibles(UUID actor, List<UUID> anuncios);
     }
     public interface Fotos {
         void guardar(UUID id, byte[] jpeg);
@@ -140,16 +149,63 @@ public final class CatalogoAnuncios {
         return fotos.leer(foto);
     }
 
-    public Pagina buscar(Filtros f) {
-        if (f.pagina() < 1 || f.pagina() > 500 || (f.minimo() != null && f.maximo() != null
-                && f.minimo().compareTo(f.maximo()) > 0)) throw new Fallo(Error.INVALIDO);
-        return cache.obtener(f, () -> consultarPagina(f));
+    public Detalle detalle(UUID id) {
+        var anuncio = repo.publico(id);
+        if (anuncio == null) throw new Fallo(Error.AUSENTE);
+        return new Detalle(anuncio, repo.relacionados(anuncio));
     }
 
-    private Pagina consultarPagina(Filtros f) {
-        var filas = repo.buscar(f, 21, (f.pagina() - 1) * 20);
-        return new Pagina(filas.size() > 20 ? List.copyOf(filas.subList(0,20)) : filas,
-                filas.size() > 20 && f.pagina() < 500 ? f.pagina()+1 : null);
+    public Publico vistaPrevia(Ambito ambito, UUID id) {
+        return propietario(ambito, () -> {
+            var anuncio = repo.vistaPrevia(ambito.ganaderia(), ambito.animal(), id);
+            if (anuncio == null) throw new Fallo(Error.AUSENTE);
+            return anuncio;
+        });
+    }
+
+    public byte[] fotoPrivada(Ambito ambito, UUID id, UUID foto) {
+        return propietario(ambito, () -> {
+            if (!exigirAnuncio(ambito, id).fotos().contains(foto)) throw new Fallo(Error.AUSENTE);
+            return fotos.leer(foto);
+        });
+    }
+
+    public Pagina buscar(Filtros f) {
+        validarPagina(f.pagina());
+        if (f.minimo() != null && f.maximo() != null && f.minimo().compareTo(f.maximo()) > 0)
+            throw new Fallo(Error.INVALIDO);
+        return cache.obtener(f, () -> repo.buscar(f, null));
+    }
+
+    public Pagina favoritos(UUID actor, int pagina) {
+        validarPagina(pagina);
+        return repo.buscar(new Filtros(null,null,null,null,null,null,pagina,null,Orden.RECIENTES), actor);
+    }
+
+    public List<Publico> seleccion(List<UUID> anuncios) {
+        validarSeleccion(anuncios);
+        return repo.seleccion(anuncios);
+    }
+
+    public List<UUID> estadoFavoritos(UUID actor, List<UUID> anuncios) {
+        validarSeleccion(anuncios);
+        return repo.favoritosVisibles(actor, anuncios);
+    }
+
+    public void guardarFavorito(UUID actor, UUID anuncio) {
+        if (!repo.guardarFavorito(actor, anuncio)) throw new Fallo(Error.AUSENTE);
+    }
+
+    public void retirarFavorito(UUID actor, UUID anuncio) {
+        repo.retirarFavorito(actor, anuncio);
+    }
+
+    private static void validarSeleccion(List<UUID> anuncios) {
+        if (anuncios.isEmpty() || anuncios.size() > 20) throw new Fallo(Error.INVALIDO);
+    }
+
+    private static void validarPagina(int pagina) {
+        if (pagina < 1 || pagina > 500) throw new Fallo(Error.INVALIDO);
     }
 
     public static Datos datos(String titulo, String caracteristicas, String ubicacion, BigDecimal precio,

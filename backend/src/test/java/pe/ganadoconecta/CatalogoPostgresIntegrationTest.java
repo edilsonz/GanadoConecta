@@ -107,18 +107,25 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
         String imagen=json.readTree(carga.getResponse().getContentAsByteArray()).required("fotos").get(0).asText();
         String publica=PUBLICO+"/"+id+"/fotos/"+imagen;
         mvc.perform(get(publica)).andExpect(status().isNotFound());
+        var protegida = ruta()+"/"+id+"/fotos/"+imagen;
+        mvc.perform(get(protegida)).andExpect(status().isUnauthorized());
+        mvc.perform(get(protegida).header("Authorization",jwt)).andExpect(status().isOk());
         estado(id,2,"PUBLICAR").andExpect(status().isOk());
         var respuesta=mvc.perform(get(publica)).andExpectAll(status().isOk(),content().contentType("image/jpeg"),
                 header().string("Cache-Control","no-store")).andReturn();
         assertThat(respuesta.getResponse().getContentAsByteArray()).startsWith((byte)0xff,(byte)0xd8);
         estado(id,3,"RETIRAR").andExpect(status().isOk());
         mvc.perform(get(publica)).andExpect(status().isNotFound());
+        mvc.perform(get(PUBLICO+"/"+id)).andExpect(status().isNotFound());
+        comprobarAusenciaDeSelecciones(id);
     }
 
     @Test void ventaCierraAnuncioConservaLaFichaYReprocesa() throws Exception {
         UUID id=UUID.randomUUID(), op=UUID.randomUUID();
         enviar(post(ruta()),datos(id,0L,false)).andExpect(status().isCreated());
-        estado(id,1,"PUBLICAR").andExpect(status().isOk());
+        UUID imagen = agregarFotoSintetica(id);
+        estado(id,2,"PUBLICAR").andExpect(status().isOk());
+        guardarFavorito(id);
         String ficha=ruta().replace("/anuncios",""), venta=ficha+"/venta";
         enviar(post(venta),Map.of("operationId",op)).andExpectAll(status().isCreated(),
                 jsonPath("$.anunciosCerrados").value(1));
@@ -131,13 +138,16 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
                 jsonPath("$.areteFrente").value("PRIVADO"));
         assertThat(jdbc.queryForObject("SELECT estado FROM catalogo.anuncio WHERE id=?",String.class,id))
                 .isEqualTo("CERRADO_VENTA");
-        estado(id,3,"PUBLICAR").andExpect(status().isConflict());
+        comprobarNoPublico(id, imagen);
+        estado(id,4,"PUBLICAR").andExpect(status().isConflict());
     }
 
     @Test void moderacionIndependienteAutorizaAuditaYRetira() throws Exception {
         UUID id=UUID.randomUUID();
         enviar(post(ruta()),datos(id,0L,false)).andExpect(status().isCreated());
-        estado(id,1,"PUBLICAR").andExpect(status().isOk());
+        UUID imagen = agregarFotoSintetica(id);
+        estado(id,2,"PUBLICAR").andExpect(status().isOk());
+        guardarFavorito(id);
         enviar(post(PUBLICO+"/"+id+"/reportes"),Map.of("motivo","a")).andExpect(status().isUnprocessableEntity());
         var alta=enviar(post(PUBLICO+"/"+id+"/reportes"),Map.of("motivo","Reporte sintético de prueba"))
                 .andExpect(status().isCreated()).andReturn();
@@ -154,6 +164,7 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
         mvc.perform(get(PUBLICO)).andExpect(jsonPath("$.items.length()").value(0));
         assertThat(jdbc.queryForObject("SELECT revisado_por FROM catalogo.reporte WHERE id=?",UUID.class,reporte))
                 .isEqualTo(usuario);
+        comprobarNoPublico(id, imagen);
         jdbc.update("UPDATE identidad.permiso_moderacion SET habilitado=false WHERE usuario_id=?",usuario);
         mvc.perform(get(bandeja).header("Authorization",jwt)).andExpect(status().isForbidden());
     }
@@ -187,6 +198,124 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
                 .isEqualTo("PUBLICADO");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ganado.venta WHERE operacion_id=?", Long.class, operacion))
                 .isZero();
+    }
+
+    @Test void detallePreviaYFavoritosRespetanVisibilidadYCuenta() throws Exception {
+        var id = UUID.randomUUID();
+        var guardados = "/api/v1/cuenta/favoritos-catalogo";
+        enviar(post(ruta()), datos(id,0L,true)).andExpect(status().isCreated());
+        var privada = ruta()+"/"+id+"/vista-previa";
+        var detalle = PUBLICO+"/"+id;
+        mvc.perform(get(detalle)).andExpect(status().isNotFound());
+        mvc.perform(get(privada)).andExpect(status().isUnauthorized());
+        mvc.perform(get(privada).header("Authorization",jwt))
+                .andExpectAll(status().isOk(), header().string("Cache-Control","no-store"));
+        enviar(put(guardados+"/"+id),Map.of()).andExpect(status().isNotFound());
+        estado(id,1,"PUBLICAR").andExpect(status().isOk());
+        var proyeccion = mvc.perform(get(detalle))
+                .andExpectAll(status().isOk(), jsonPath("$.anuncio.id").value(id.toString()),
+                    jsonPath("$.anuncio.animalId").doesNotExist(), jsonPath("$.anuncio.ganaderiaId").doesNotExist(),
+                    jsonPath("$.relacionados.length()").value(0)).andReturn();
+        assertThat(proyeccion.getResponse().getContentAsString()).doesNotContain("NO PUBLICAR","PRIVADO");
+        mvc.perform(put(guardados+"/"+id).header("Authorization",jwt)
+                .header("Origin","https://127.0.0.1:5173")).andExpect(status().isForbidden());
+        enviar(put(guardados+"/"+id),Map.of()).andExpect(status().isNoContent());
+        enviar(put(guardados+"/"+id),Map.of()).andExpect(status().isNoContent());
+        mvc.perform(get(guardados+"/estado").param("anuncios",id.toString()).header("Authorization",jwt))
+                .andExpectAll(status().isOk(),jsonPath("$[0]").value(id.toString()));
+        mvc.perform(get(guardados).header("Authorization",jwt))
+                .andExpectAll(status().isOk(),jsonPath("$.total").value(1));
+        var otro = UUID.randomUUID();
+        var sesion = UUID.randomUUID();
+        jdbc.update("INSERT INTO identidad.usuario(id,email_normalizado,password_hash) VALUES (?,?,'$argon2id$fixture')",
+                otro,otro+"@catalogo.invalid");
+        jdbc.update("INSERT INTO identidad.sesion_dispositivo(id,usuario_id,creado_en,vence_en) VALUES (?,?,now(),now()+interval '1 hour')",
+                sesion,otro);
+        var ahora = Instant.now();
+        var ajeno = "Bearer "+tokens.emitir(otro,sesion,ahora,ahora.plusSeconds(600)).valor();
+        mvc.perform(get(guardados).header("Authorization",ajeno))
+                .andExpectAll(status().isOk(),jsonPath("$.total").value(0));
+        mvc.perform(get(privada).header("Authorization",ajeno)).andExpect(status().isForbidden());
+        estado(id,2,"PAUSAR").andExpect(status().isOk());
+        mvc.perform(get(detalle)).andExpect(status().isNotFound());
+        mvc.perform(get(PUBLICO+"/seleccion").param("anuncios",id.toString()))
+                .andExpectAll(status().isOk(),jsonPath("$.length()").value(0));
+        mvc.perform(get(guardados).header("Authorization",jwt)).andExpect(jsonPath("$.total").value(0));
+        enviar(delete(guardados+"/"+id),Map.of()).andExpect(status().isNoContent());
+        enviar(delete(guardados+"/"+id),Map.of()).andExpect(status().isNoContent());
+    }
+
+    @Test void rolesFamiliaresNoPuedenGestionarNiVerUnBorrador() throws Exception {
+        var id = UUID.randomUUID();
+        enviar(post(ruta()),datos(id,0L,false)).andExpect(status().isCreated());
+        for (String rol : new String[]{"EDITOR", "LECTOR"}) {
+            var miembro = UUID.randomUUID();
+            var sesion = UUID.randomUUID();
+            jdbc.update("INSERT INTO identidad.usuario(id,email_normalizado,password_hash) VALUES (?,?,'$argon2id$fixture')",
+                    miembro,miembro+"@catalogo.invalid");
+            jdbc.update("INSERT INTO identidad.sesion_dispositivo(id,usuario_id,creado_en,vence_en) VALUES (?,?,now(),now()+interval '1 hour')",
+                    sesion,miembro);
+            jdbc.update("INSERT INTO identidad.membresia(id,ganaderia_id,usuario_id,rol) VALUES (?,?,?,?)",
+                    UUID.randomUUID(),g,miembro,rol);
+            Instant ahora = Instant.now();
+            var credencial = "Bearer "+tokens.emitir(miembro,sesion,ahora,ahora.plusSeconds(600)).valor();
+            mvc.perform(get(ruta()+"/"+id+"/vista-previa").header("Authorization",credencial))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post(ruta()+"/"+id+"/estado").header("Authorization",credencial)
+                    .header("Origin","https://127.0.0.1:5173").with(csrf().asHeader())
+                    .contentType("application/json").content("{\"version\":1,\"accion\":\"PUBLICAR\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        jdbc.update("UPDATE identidad.membresia SET estado='REVOCADA',revocado_en=now() WHERE usuario_id=?",usuario);
+        mvc.perform(get(ruta()+"/"+id+"/vista-previa").header("Authorization",jwt)).andExpect(status().isForbidden());
+        mvc.perform(get(PUBLICO+"/seleccion").param("anuncios",id.toString()))
+                .andExpectAll(status().isOk(),jsonPath("$.length()").value(0));
+    }
+
+    @Test void buscaSubcadenaLiteralYOrdenaConTotalInclusoFueraDeRango() throws Exception {
+        UUID[] ids = {UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()};
+        for (int i = 0; i < ids.length; i++) {
+            var datos = datos(ids[i],0L,false);
+            datos.put("titulo", i == 2 ? "Distinto" : "Candidata 100% Sierra");
+            datos.put("precioPen",120+i);
+            enviar(post(ruta()),datos).andExpect(status().isCreated());
+            estado(ids[i],1,"PUBLICAR").andExpect(status().isOk());
+        }
+        mvc.perform(get(PUBLICO).param("q","100% SIERRA").param("orden","PRECIO_DESC").param("sexo","HEMBRA"))
+                .andExpectAll(status().isOk(), jsonPath("$.total").value(2),
+                    jsonPath("$.items[0].id").value(ids[1].toString()));
+        mvc.perform(get(PUBLICO).param("q","100% sierra").param("orden","PRECIO_ASC"))
+                .andExpectAll(status().isOk(), jsonPath("$.items[0].id").value(ids[0].toString()));
+        mvc.perform(get(PUBLICO).param("q","100_")).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get(PUBLICO).param("pagina","500"))
+                .andExpectAll(status().isOk(),jsonPath("$.total").value(3),jsonPath("$.items.length()").value(0));
+        mvc.perform(get(PUBLICO).param("orden","arbitrario")).andExpect(status().isBadRequest());
+        mvc.perform(get(PUBLICO).param("q","a".repeat(121))).andExpect(status().isUnprocessableEntity());
+        mvc.perform(get(PUBLICO+"/"+ids[0])).andExpect(jsonPath("$.relacionados.length()").value(2));
+    }
+
+    private UUID agregarFotoSintetica(UUID anuncio) throws Exception {
+        var salida = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8,12,BufferedImage.TYPE_INT_RGB),"png",salida);
+        var respuesta = foto(anuncio, salida.toByteArray()).andExpect(status().isCreated()).andReturn();
+        return UUID.fromString(json.readTree(respuesta.getResponse().getContentAsByteArray()).get("fotos").get(0).asText());
+    }
+
+    private void guardarFavorito(UUID anuncio) throws Exception {
+        enviar(put("/api/v1/cuenta/favoritos-catalogo/"+anuncio),Map.of()).andExpect(status().isNoContent());
+    }
+
+    private void comprobarNoPublico(UUID anuncio, UUID imagen) throws Exception {
+        mvc.perform(get(PUBLICO+"/"+anuncio)).andExpect(status().isNotFound());
+        mvc.perform(get(PUBLICO+"/"+anuncio+"/fotos/"+imagen)).andExpect(status().isNotFound());
+        comprobarAusenciaDeSelecciones(anuncio);
+    }
+
+    private void comprobarAusenciaDeSelecciones(UUID anuncio) throws Exception {
+        mvc.perform(get(PUBLICO+"/seleccion").param("anuncios",anuncio.toString()))
+                .andExpectAll(status().isOk(),jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/cuenta/favoritos-catalogo").header("Authorization",jwt))
+                .andExpectAll(status().isOk(),jsonPath("$.total").value(0));
     }
 
     String ruta() { return "/api/v1/ganaderias/"+g+"/animales/"+animal+"/anuncios"; }

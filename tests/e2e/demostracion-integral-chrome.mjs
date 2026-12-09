@@ -56,7 +56,6 @@ try {
     await hasta(() => publicPage.evaluar(`document.querySelector('.hero-photo img')?.naturalWidth>0`), 'Imagen de portada no cargada')
     await captura(publicPage, '01-portada')
     await publicPage.abrir(origen + '/#catalogo')
-    await pulsar(publicPage, 'summary', 'Ver anuncios de ganado', '#catalogo')
     await txt(publicPage, '#catalogo h3', 'Demo GanadoConecta')
     await captura(publicPage, '10-catalogo', '#catalogo article')
   })

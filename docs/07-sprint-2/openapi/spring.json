@@ -5848,7 +5848,7 @@
           "Catálogo público"
         ],
         "summary": "Buscar anuncios públicos",
-        "description": "Solo anuncios activos y datos autorizados. Filtros por categoría, sexo, raza, ubicación y precios PEN. Página inicial 1; siguientePagina indica continuidad. Acceso público.",
+        "description": "Solo anuncios vigentes. Combina q, categoría, sexo, raza, ubicación y precios PEN. Orden reciente o por precio. Devuelve total y siguientePagina. Acceso público.",
         "operationId": "CatalogoControlador_buscar",
         "parameters": [
           {
@@ -5919,6 +5919,28 @@
               "type": "integer",
               "format": "int32",
               "default": 1
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "RECIENTES",
+              "enum": [
+                "RECIENTES",
+                "PRECIO_ASC",
+                "PRECIO_DESC"
+              ]
             }
           }
         ],
@@ -6570,6 +6592,543 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/cuenta/favoritos-catalogo/{anuncio}": {
+      "put": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Guardar favorito",
+        "description": "Operación idempotente vinculada a la cuenta autenticada. Exige que el anuncio esté público. Sesión de usuario vigente.",
+        "operationId": "CatalogoControlador_guardarFavorito",
+        "parameters": [
+          {
+            "name": "anuncio",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación correcta sin cuerpo."
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Quitar favorito",
+        "description": "Operación idempotente sobre la selección del titular. Sesión de usuario vigente.",
+        "operationId": "CatalogoControlador_retirarFavorito",
+        "parameters": [
+          {
+            "name": "anuncio",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación correcta sin cuerpo."
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{g}/animales/{animal}/anuncios/{id}/vista-previa": {
+      "get": {
+        "tags": [
+          "Anuncios y ventas"
+        ],
+        "summary": "Previsualizar un anuncio privado",
+        "description": "Devuelve la proyección del anuncio para la tarjeta y PDP, incluso en borrador; no cambia el estado. Solo el propietario vigente de la ganadería.",
+        "operationId": "CatalogoControlador_vistaPrevia",
+        "parameters": [
+          {
+            "name": "g",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animal",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Publico"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{g}/animales/{animal}/anuncios/{id}/fotos/{foto}": {
+      "get": {
+        "tags": [
+          "Anuncios y ventas"
+        ],
+        "summary": "Consultar foto privada del anuncio",
+        "description": "Verifica ganadería, animal, anuncio y foto bajo autorización transaccional. Devuelve JPEG sin caché. Solo el propietario vigente de la ganadería.",
+        "operationId": "CatalogoControlador_fotoPrivada",
+        "parameters": [
+          {
+            "name": "g",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animal",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "foto",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cuenta/favoritos-catalogo": {
+      "get": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Listar mis favoritos",
+        "description": "Páginas de veinte anuncios guardados que siguen disponibles. No se usa Redis en esta consulta. Sesión de usuario vigente.",
+        "operationId": "CatalogoControlador_favoritos",
+        "parameters": [
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Pagina"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cuenta/favoritos-catalogo/estado": {
+      "get": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Consultar mis selecciones favoritas",
+        "description": "Devuelve los UUID guardados y aún públicos para hasta veinte anuncios solicitados. Sesión de usuario vigente.",
+        "operationId": "CatalogoControlador_estadoFavoritos",
+        "parameters": [
+          {
+            "name": "anuncios",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalogo/{anuncio}": {
+      "get": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Consultar ficha pública",
+        "description": "Devuelve la proyección autorizada y hasta tres anuncios relacionados vigentes. Responde igual si no existe o no está público. Acceso público.",
+        "operationId": "CatalogoControlador_detalle",
+        "parameters": [
+          {
+            "name": "anuncio",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Detalle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo/seleccion": {
+      "get": {
+        "tags": [
+          "Catálogo público"
+        ],
+        "summary": "Consultar anuncios públicos en lote",
+        "description": "Admite hasta 20 UUID de anuncios y omite los que no están vigentes. Acceso público.",
+        "operationId": "CatalogoControlador_seleccion",
+        "parameters": [
+          {
+            "name": "anuncios",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Publico"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
           }
         }
       }
@@ -8060,6 +8619,10 @@
           "siguientePagina": {
             "type": "integer",
             "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8199,6 +8762,20 @@
           "ganaderiasActivas": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Detalle": {
+        "type": "object",
+        "properties": {
+          "anuncio": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Publico"
+          },
+          "relacionados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Publico"
+            }
           }
         }
       }

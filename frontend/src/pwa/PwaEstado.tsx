@@ -54,9 +54,11 @@ type PwaEstadoProps = {
   sesionActiva: boolean
   destinoInstalacion?: HTMLElement | null
   mostrarPromocion?: boolean
+  mostrarAvisoOffline?: boolean
 }
 
-export function PwaEstado({ conectado, sesionActiva, destinoInstalacion, mostrarPromocion = true }: PwaEstadoProps) {
+export function PwaEstado({ conectado, sesionActiva, destinoInstalacion, mostrarPromocion = true,
+  mostrarAvisoOffline = true }: PwaEstadoProps) {
   const [instalacion, setInstalacion] = useState<EventoInstalacion | null>(null)
   const [listaOffline, setListaOffline] = useState(false)
   const [nuevaVersion, setNuevaVersion] = useState(false)
@@ -143,7 +145,7 @@ export function PwaEstado({ conectado, sesionActiva, destinoInstalacion, mostrar
   const actualizacionBloqueada = actividad.formularioEnEdicion
     || actividad.sincronizacionEnCurso
 
-  const anunciarDisponibilidad = mostrarPromocion && listaOffline && conectado
+  const anunciarDisponibilidad = mostrarPromocion && mostrarAvisoOffline && listaOffline && conectado
   const mostrarEstado = !conectado || anunciarDisponibilidad || nuevaVersion || errorPreparacion || actualizacionAplicada
   const instalarAplicacion = mostrarPromocion && instalacion && conectado && <div className="pwa-install">
     <span>GanadoConecta se puede instalar</span>

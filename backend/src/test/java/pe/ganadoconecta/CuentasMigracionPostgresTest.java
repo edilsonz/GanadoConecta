@@ -41,10 +41,34 @@ class CuentasMigracionPostgresTest {
                     """, animal, ganaderia, propietario);
         });
 
+        var v24 = Flyway.configure().dataSource(ds).target("24").cleanDisabled(true).load();
+        v24.migrate();
+        assertThat(v24.info().current().getVersion().getVersion()).isEqualTo("24");
+
+        var anuncio = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO catalogo.anuncio
+                (id,ganaderia_id,animal_id,titulo,caracteristicas,ubicacion_general,precio_pen,
+                 genealogia_autorizada,estado,publicado_en,actualizado_en)
+                VALUES (?,?,?,'Anuncio anterior','Dato sintético','Zona sintética',1200,false,
+                        'PUBLICADO',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+                """, anuncio, ganaderia, animal);
+        var foto = UUID.randomUUID();
+        jdbc.update("INSERT INTO catalogo.foto (id,anuncio_id,bytes,creada_en) VALUES (?,?,128,CURRENT_TIMESTAMP)",
+                foto, anuncio);
+
         var vigente = Flyway.configure().dataSource(ds).cleanDisabled(true).load();
         vigente.migrate();
         vigente.validate();
-        assertThat(vigente.info().current().getVersion().getVersion()).isEqualTo("24");
+        assertThat(vigente.info().current().getVersion().getVersion()).isEqualTo("25");
+        assertThat(jdbc.queryForObject("""
+                SELECT f.id FROM catalogo.anuncio a JOIN catalogo.foto f ON f.anuncio_id=a.id
+                WHERE a.id=? AND a.estado='PUBLICADO' AND a.animal_id=?
+                """, UUID.class, anuncio, animal)).isEqualTo(foto);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM catalogo.favorito", Long.class)).isZero();
+        jdbc.update("INSERT INTO catalogo.favorito(usuario_id,anuncio_id) VALUES (?,?)", propietario, anuncio);
+        assertThat(jdbc.queryForObject("SELECT anuncio_id FROM catalogo.favorito WHERE usuario_id=?", UUID.class,
+                propietario)).isEqualTo(anuncio);
         assertThat(jdbc.queryForObject("SELECT password_hash FROM identidad.usuario WHERE id=?", String.class,
                 propietario)).isEqualTo(hash);
         assertThat(jdbc.queryForObject("SELECT correo_verificado_en IS NULL FROM identidad.usuario WHERE id=?",
