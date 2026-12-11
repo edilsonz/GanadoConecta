@@ -1900,7 +1900,7 @@
           "Animales y peso"
         ],
         "summary": "Listar animales",
-        "description": "Paginación por cursor opaco. Usa siguienteCursor en la consulta siguiente de la misma ganadería y conserva el tamaño solicitado. Membresía activa de propietario, editor o lector de la ganadería.",
+        "description": "Paginación por cursor opaco. Conserva los filtros y el tamaño solicitado al usar siguienteCursor. Los filtros disponibles son buscar, nombre, arete, raza, categoría, sexo y estado. Membresía activa de propietario, editor o lector de la ganadería.",
         "operationId": "ConsultasAnimalesControlador_listar",
         "parameters": [
           {
@@ -1930,6 +1930,46 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TERNERA",
+                "VAQUILLA",
+                "VACA",
+                "TERNERO",
+                "TORETE",
+                "TORO"
+              ]
+            }
+          },
+          {
+            "name": "sexo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MACHO",
+                "HEMBRA"
+              ]
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVO",
+                "VENDIDO"
+              ]
             }
           }
         ],
@@ -5443,6 +5483,240 @@
             "sesionJWT": []
           }
         ]
+      },
+      "put": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Editar ficha confirmada",
+        "description": "Requiere la versión vigente. Sexo, UUID, ganadería y estado comercial se conservan. Un conflicto devuelve 409. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "GestionFichaControlador_editar",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Edicion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Confirmacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado, unicidad, versión o idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
       }
     },
     "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/genealogia": {
@@ -7132,6 +7406,1105 @@
           }
         }
       }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/resumen": {
+      "get": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Consultar resumen privado",
+        "description": "Proyecta los últimos pesos y actividad de la ficha sin exponer contactos ni auditoría con valores privados. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "GestionFichaControlador_resumen",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Resumen"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/qr": {
+      "get": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Descargar QR privado",
+        "description": "Genera un PNG con la URL HTTPS y un UUID opaco. Abrir esa URL requiere autenticación y membresía. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "GestionFichaControlador_codigoQr",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/fotos": {
+      "get": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Listar fotos privadas",
+        "description": "La galería está separada del catálogo público. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "GestionFichaControlador_fotos",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Foto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Cargar fotografía privada",
+        "description": "Usa JPEG o PNG en el cuerpo, hasta 5 MiB y 12 megapíxeles. Se admiten cinco fotos por animal. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "GestionFichaControlador_agregarFoto",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Registro creado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Foto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado, unicidad, versión o idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/fotos/{fotoId}": {
+      "get": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Descargar una foto privada",
+        "description": "Devuelve JPEG sin caché; miniatura=true obtiene la versión reducida. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "GestionFichaControlador_imagen",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fotoId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "miniatura",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Retirar foto privada",
+        "description": "Retira la referencia y programa el borrado exclusivo del archivo privado. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "GestionFichaControlador_retirarFoto",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fotoId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación correcta sin cuerpo."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/fotos/{fotoId}/principal": {
+      "put": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Elegir foto principal",
+        "description": "Cambia la foto principal únicamente de la ficha autorizada. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "GestionFichaControlador_elegirFoto",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fotoId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operación correcta sin cuerpo."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/animales/localizacion/{animalId}": {
+      "get": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Localizar ficha privada",
+        "description": "Responde con 404 para identificadores inexistentes o sin membresía vigente. Sesión de usuario vigente.",
+        "operationId": "GestionFichaControlador_localizar",
+        "parameters": [
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.GestionFichaControlador.Localizacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -8269,6 +9642,13 @@
           "creadoEn": {
             "type": "string",
             "format": "date-time"
+          },
+          "fotoPrincipalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ultimoPeso": {
+            "type": "number"
           }
         }
       },
@@ -8401,6 +9781,10 @@
           "nivel": {
             "type": "integer",
             "format": "int32"
+          },
+          "hijoId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -8776,6 +10160,171 @@
             "items": {
               "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.Publico"
             }
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Edicion": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "areteFrente": {
+            "type": "string"
+          },
+          "areteReverso": {
+            "type": "string"
+          },
+          "coloresIdentificacionTextil": {
+            "type": "string"
+          },
+          "ubicacionIdentificacionTextil": {
+            "type": "string",
+            "enum": [
+              "IZQUIERDA",
+              "DERECHA",
+              "AMBAS"
+            ]
+          },
+          "raza": {
+            "type": "string"
+          },
+          "fechaNacimiento": {
+            "type": "string",
+            "format": "date"
+          },
+          "nacimientoEstimado": {
+            "type": "boolean"
+          },
+          "categoria": {
+            "type": "string",
+            "enum": [
+              "TERNERA",
+              "VAQUILLA",
+              "VACA",
+              "TERNERO",
+              "TORETE",
+              "TORO"
+            ]
+          },
+          "observaciones": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Confirmacion": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "advertencias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Resumen": {
+        "type": "object",
+        "properties": {
+          "pesos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Peso"
+            }
+          },
+          "sanidad": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho"
+            }
+          },
+          "reproduccion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho"
+            }
+          },
+          "agenda": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho"
+            }
+          },
+          "parentescos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho"
+            }
+          },
+          "actividad": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho"
+            }
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Peso": {
+        "type": "object",
+        "properties": {
+          "kilos": {
+            "type": "number"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Hecho": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "detalle": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Foto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "principal": {
+            "type": "boolean"
+          },
+          "posicion": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.GestionFichaControlador.Localizacion": {
+        "type": "object",
+        "properties": {
+          "ganaderiaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "animalId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

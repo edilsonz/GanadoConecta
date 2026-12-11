@@ -1,3 +1,4 @@
+import { fechaVisible } from '../../shared/fechaVisible'
 import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorSanidad } from './vacunacionesApi'
@@ -182,7 +183,7 @@ export function HistorialSanitarioPanel(p: Props) {
     {estado === 'listo' && items.length === 0
       && <p>Aún no hay eventos sanitarios con este filtro.</p>}
     <ol className="gc-cronologia" data-modulo="sanidad">{items.map(item => <li key={item.eventId} data-evento={item.tipo}>
-      <strong>{etiquetas[item.tipo]}</strong> · <time dateTime={item.fecha}>{item.fecha}</time>
+      <strong>{etiquetas[item.tipo]}</strong> · <time dateTime={item.fecha}>{fechaVisible(item.fecha)}</time>
       <p>{item.titulo}</p>
       {item.responsable && <small>Responsable: {item.responsable}</small>}
       {item.producto && <p>Producto registrado: {item.producto}</p>}

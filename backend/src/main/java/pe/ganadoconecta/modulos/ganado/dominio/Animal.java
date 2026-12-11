@@ -20,8 +20,8 @@ public record Animal(
         Objects.requireNonNull(estado);
         Objects.requireNonNull(creadoPor);
         Objects.requireNonNull(creadoEn);
-        if (version != 1) {
-            throw new IllegalArgumentException("La versión inicial debe ser 1");
+        if (version < 1) {
+            throw new IllegalArgumentException("La versión debe ser positiva");
         }
     }
 }

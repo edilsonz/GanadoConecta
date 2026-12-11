@@ -82,9 +82,9 @@ public final class RepositorioGenealogiaPostgres implements RepositorioGenealogi
     @Override public GenealogiaAnimal consultar(UUID g, UUID animal) {
         if(sexo(g,animal)==null)throw new AnimalNoEncontradoException();
         try {
-            var asc=jdbc.query("WITH RECURSIVE anc(id,relacion,nivel) AS (SELECT p.progenitor_animal_id,p.tipo,1 FROM reproduccion.parentesco p WHERE p.ganaderia_id=? AND p.animal_id=? UNION ALL SELECT p.progenitor_animal_id,p.tipo,a.nivel+1 FROM reproduccion.parentesco p JOIN anc a ON p.animal_id=a.id WHERE p.ganaderia_id=? AND a.nivel<2) SELECT a.id,x.nombre,x.sexo,a.relacion,a.nivel FROM anc a JOIN ganado.animal x ON x.id=a.id AND x.ganaderia_id=? ORDER BY a.nivel,a.relacion,a.id",
+            var asc=jdbc.query("WITH RECURSIVE anc(id,relacion,nivel,hijo_id) AS (SELECT p.progenitor_animal_id,p.tipo,1,p.animal_id FROM reproduccion.parentesco p WHERE p.ganaderia_id=? AND p.animal_id=? UNION ALL SELECT p.progenitor_animal_id,p.tipo,a.nivel+1,p.animal_id FROM reproduccion.parentesco p JOIN anc a ON p.animal_id=a.id WHERE p.ganaderia_id=? AND a.nivel<2) SELECT a.id,x.nombre,x.sexo,a.relacion,a.nivel,a.hijo_id FROM anc a JOIN ganado.animal x ON x.id=a.id AND x.ganaderia_id=? ORDER BY a.nivel,a.relacion,a.id",
                     (r,n)->new GenealogiaAnimal.Ascendiente(r.getObject(1,UUID.class),
-                            r.getString(2),r.getString(3),TipoParentesco.valueOf(r.getString(4)),r.getInt(5)),
+                            r.getString(2),r.getString(3),TipoParentesco.valueOf(r.getString(4)),r.getInt(5),r.getObject(6,UUID.class)),
                     g,animal,g,g);
             var desc=jdbc.query("SELECT x.id,x.nombre,x.sexo,p.tipo FROM reproduccion.parentesco p JOIN ganado.animal x ON x.id=p.animal_id AND x.ganaderia_id=p.ganaderia_id WHERE p.ganaderia_id=? AND p.progenitor_animal_id=? ORDER BY x.nombre NULLS LAST,x.id",
                     (r,n)->new GenealogiaAnimal.Descendiente(r.getObject(1,UUID.class),

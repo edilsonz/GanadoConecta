@@ -26,11 +26,26 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.PersistenciaGanaderiaExcept
 import pe.ganadoconecta.modulos.identidad.aplicacion.PersistenciaIdentidadException;
 
 @RestControllerAdvice(assignableTypes = {
-        AnimalesControlador.class, ConsultasAnimalesControlador.class})
+        AnimalesControlador.class, ConsultasAnimalesControlador.class, GestionFichaControlador.class})
 @Profile("postgres")
 public class ErroresAnimalesControlador {
     private static final Logger LOGGER = LoggerFactory.getLogger(
             ErroresAnimalesControlador.class);
+
+    @ExceptionHandler(pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Fallo.class)
+    ResponseEntity<RespuestaErrorAnimal> falloFicha(
+            pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal.Fallo fallo) {
+        return switch (fallo.motivo()) {
+            case VERSION -> respuesta(HttpStatus.CONFLICT, "VERSION_INCOMPATIBLE",
+                    "La ficha cambió desde que la abriste. Revisa la versión actual.", Map.of());
+            case FOTO_INVALIDA -> respuesta(HttpStatus.UNPROCESSABLE_ENTITY, "FOTO_INVALIDA",
+                    "La imagen debe ser JPEG o PNG y cumplir los límites de tamaño.", Map.of());
+            case LIMITE_FOTOS -> respuesta(HttpStatus.CONFLICT, "LIMITE_FOTOS",
+                    "La ficha ya tiene cinco fotografías.", Map.of());
+            case ALMACEN -> respuesta(HttpStatus.SERVICE_UNAVAILABLE, "RECURSO_NO_DISPONIBLE",
+                    "El recurso privado no está disponible.", Map.of());
+        };
+    }
 
     @ExceptionHandler(DatoAnimalInvalidoException.class)
     ResponseEntity<RespuestaErrorAnimal> datoInvalido(
@@ -115,7 +130,7 @@ public class ErroresAnimalesControlador {
 
     @ExceptionHandler({PersistenciaAnimalException.class,
             PersistenciaGanaderiaException.class, PersistenciaIdentidadException.class,
-            TransactionException.class})
+            TransactionException.class, org.springframework.dao.DataAccessException.class})
     ResponseEntity<RespuestaErrorAnimal> persistenciaNoDisponible() {
         String correlacionId = UUID.randomUUID().toString();
         LOGGER.error("Fallo de persistencia de animales; correlacionId={}",

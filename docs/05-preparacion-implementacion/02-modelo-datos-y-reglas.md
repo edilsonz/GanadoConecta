@@ -57,3 +57,13 @@
 3. En carga CSV definir máximo de filas, previsualización, errores por fila, idempotencia y confirmación antes de guardar.
 4. En campañas colectivas confirmar animales aplicados, no aplicados y pendientes; el editor puede registrar los hechos, pero no definir tratamientos médicos mediante IA.
 5. En venta offline advertir la demora pública; limitar publicación de anuncios a conexión en primera entrega si es necesario.
+
+### Gestión privada avanzada (SPEC-14)
+
+Flyway V26 habilita versiones positivas en `ganado.animal` y mantiene las versiones de los comprobantes de alta. Una edición conserva sexo, UUID, ganadería, creador, fecha de creación y estado comercial. La auditoría privada `ganado.edicion_animal` registra solo los campos que cambiaron, con actor, instante y versión.
+
+`ganado.foto_ficha` reserva cinco posiciones por animal y una sola principal. El JPEG y su miniatura se almacenan en `fichas/` bajo el directorio de fotografías configurado. El adaptador compensa una escritura revertida y registra retiros confirmados en `ganado.foto_ficha_retirada` para reintentar su eliminación en operaciones posteriores. Un cierre abrupto puede dejar un archivo de carga huérfano sin referencia. La revisión operativa debe comparar sus UUID con PostgreSQL antes de retirarlo. Las fotos comerciales conservan su ciclo independiente.
+
+El QR codifica HTTPS más el UUID opaco del animal. La resolución consulta membresía vigente. La etiqueta local funciona desde los dispositivos con acceso al origen configurado.
+
+El refinamiento visual de SPEC-14 conserva V26 y los DTO existentes. El dato de identificación elegido para imprimir una etiqueta se conserva en memoria mientras el diálogo permanece abierto. No pasa al almacenamiento ni al contenido del QR.

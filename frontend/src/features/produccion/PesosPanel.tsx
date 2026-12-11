@@ -1,3 +1,4 @@
+import { fechaVisible } from '../../shared/fechaVisible'
 import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GraficoPeso } from './GraficoPeso'
@@ -76,11 +77,11 @@ export function PesosPanel({ ganaderiaId, animalId, token, puedeEscribir, onSesi
     {estado === 'error' && <p role="alert">No se pudo cargar el historial de peso.</p>}
     {estado === 'listo' && historial?.mediciones.length === 0 && <p>Aún no hay mediciones de peso.</p>}
     {historial?.ultimo && <>
-      <p><strong>Último peso</strong> {formato.format(historial.ultimo.kilos)} kg · {historial.ultimo.fecha}</p>
+      <p><strong>Último peso</strong> {formato.format(historial.ultimo.kilos)} kg · {fechaVisible(historial.ultimo.fecha)}</p>
       <GraficoPeso mediciones={historial.mediciones} />
       <ol className="gc-cronologia" data-modulo="produccion">{historial.mediciones.map((m, i) => <li key={m.id}>
-        <strong>{formato.format(m.kilos)} kg</strong> · <time dateTime={m.fecha}>{m.fecha}</time>
-        {i > 0 && <p>Variación frente al {historial.mediciones[i-1].fecha}: {
+        <strong>{formato.format(m.kilos)} kg</strong> · <time dateTime={m.fecha}>{fechaVisible(m.fecha)}</time>
+        {i > 0 && <p>Variación frente al {fechaVisible(historial.mediciones[i-1].fecha)}: {
           formato.format(Math.round((m.kilos - historial.mediciones[i-1].kilos) * 1000) / 1000)} kg</p>}
         {m.observaciones && <p>{m.observaciones}</p>}
       </li>).reverse()}</ol>

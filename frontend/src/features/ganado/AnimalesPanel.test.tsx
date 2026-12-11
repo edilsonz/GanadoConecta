@@ -170,7 +170,7 @@ describe('Panel de animales', () => {
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
 
     const fila = await screen.findByRole('button', { name: /Luna/ })
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Luna' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar por nombre, arete o raza' }), { target: { value: 'Luna' } })
     fireEvent.click(fila)
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Luna' })).toHaveFocus())
     expect(screen.getByText('Brown Swiss')).toBeInTheDocument()
@@ -183,7 +183,7 @@ describe('Panel de animales', () => {
     expect(await screen.findByText('350 kg')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: /^Volver al listado$/ }))
     expect(fila).toHaveFocus()
-    expect(screen.getByRole('searchbox')).toHaveValue('Luna')
+    expect(screen.getByRole('searchbox', { name: 'Buscar por nombre, arete o raza' })).toHaveValue('Luna')
   })
 
   it('representa el listado vacío y exige sexo para registrar', async () => {

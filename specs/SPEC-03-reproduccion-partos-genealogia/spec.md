@@ -55,3 +55,5 @@ Registrar hechos reproductivos informados por el productor, partos y parentescos
 ## Fuera de alcance
 
 Predicciones, reproducción offline, referencias externas, certificación genealógica pública y reglas veterinarias automáticas.
+
+La vista privada presenta la ascendencia hasta abuelos y la descendencia directa en un diagrama con enlaces a fichas y lista accesible. La proyección, los roles y las correcciones auditadas siguen el alcance original. Consultar [SPEC-14](../SPEC-14-gestion-ganadera-avanzada/spec.md).

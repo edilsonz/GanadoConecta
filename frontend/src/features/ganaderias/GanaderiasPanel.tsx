@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
+import { localizarFicha } from '../ganado/gestionFichaApi'
+import { ErrorAnimal } from '../ganado/animalesApi'
 import { EspacioGanaderia } from '../../app/layout/EspacioGanaderia'
 import { AceptarInvitacion } from './AccesoFamiliarPanel'
 import {
@@ -15,6 +17,7 @@ import { Icono } from '../../shared/ui/Icono'
 type GanaderiasPanelProps = {
   sesion: SesionActiva | null
   conectado: boolean
+  animalRuta?: string
   onSesionInvalida: () => void
   asignarCuenta?: (elemento: HTMLDivElement | null) => void
   puedeAdministrar?: boolean
@@ -33,8 +36,10 @@ function etiquetaRol(rol: Ganaderia['rol']) {
   return rol === 'PROPIETARIO' ? 'Propietario' : rol === 'EDITOR' ? 'Editor' : 'Lector'
 }
 
-export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCuenta, puedeAdministrar }: GanaderiasPanelProps) {
+export function GanaderiasPanel({ sesion, conectado, animalRuta, onSesionInvalida, asignarCuenta, puedeAdministrar }: GanaderiasPanelProps) {
   const [ganaderias, setGanaderias] = useState<Ganaderia[]>([])
+  const listadoVigente = useRef(ganaderias)
+  listadoVigente.current = ganaderias
   const [revision, setRevision] = useState(0)
   const [seleccionada, setSeleccionada] = useState<string | null>(null)
   const [gestionar, setGestionar] = useState(false)
@@ -45,7 +50,38 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [errorNombre, setErrorNombre] = useState<string | null>(null)
   const envioEnCurso = useRef(false)
-  const ganaderiaActiva = ganaderias.find(item => item.id === seleccionada)
+  const [destino, setDestino] = useState<{ animal: string; ganaderia: string }>()
+  const [errorFicha, setErrorFicha] = useState<{ animal: string; mensaje: string }>()
+  const token = sesion?.accessToken
+  const ganaderiaRuta = animalRuta && destino?.animal === animalRuta ? destino.ganaderia : undefined
+  const ganaderiaActiva = ganaderias.find(item => item.id === (animalRuta ? ganaderiaRuta : seleccionada))
+  // Mantener el listado montado durante la resolución para preservar filtros, cursor y foco.
+  const espacio = ganaderiaActiva ?? (animalRuta ? ganaderias.find(item => item.id === seleccionada) : undefined)
+
+  useEffect(() => {
+    if (!animalRuta || !token || !conectado) return
+    const abortar = new AbortController()
+    setErrorFicha(undefined)
+    void localizarFicha(animalRuta, token, abortar.signal).then(async localizada => {
+      if (abortar.signal.aborted || localizada.animalId !== animalRuta) return
+      if (!listadoVigente.current.some(item => item.id === localizada.ganaderiaId)) {
+        const actualizado = await listarGanaderias(token)
+        if (!abortar.signal.aborted) setGanaderias(actualizado)
+      }
+      if (!abortar.signal.aborted) {
+        setDestino({ animal: animalRuta, ganaderia: localizada.ganaderiaId })
+        setSeleccionada(localizada.ganaderiaId)
+        setGestionar(false)
+      }
+    }).catch(e => {
+      if (abortar.signal.aborted) return
+      setDestino(undefined)
+      if ((e instanceof ErrorAnimal || e instanceof ErrorGanaderia) && e.tipo === 'sesion') onSesionInvalida()
+      setErrorFicha({ animal: animalRuta, mensaje: e instanceof ErrorAnimal && e.tipo === 'noEncontrado'
+        ? 'No se encontró la ficha solicitada.' : 'No se pudo abrir la ficha. Vuelve a intentarlo con conexión.' })
+    })
+    return () => abortar.abort()
+  }, [animalRuta, token, conectado, onSesionInvalida])
   const primeraGanaderia = Boolean(sesion && conectado && !cargando && !errorConsulta && ganaderias.length === 0)
   useProteccionActualizacionPwa(
     'formulario-crear-ganaderia',
@@ -199,9 +235,15 @@ export function GanaderiasPanel({ sesion, conectado, onSesionInvalida, asignarCu
         </div>
         </>
       )}
-      {sesion && ganaderiaActiva && <EspacioGanaderia key={`${sesion.usuarioId}-${ganaderiaActiva.id}`}
-        ganaderia={ganaderiaActiva} ganaderias={ganaderias} sesion={sesion} conectado={conectado}
-        onSeleccionar={setSeleccionada} onSesionInvalida={onSesionInvalida}
+      {animalRuta && !ganaderiaActiva && <div className="form-notice" role="status">
+        {!conectado ? 'Conéctate para abrir esta ficha.' : errorFicha?.animal === animalRuta ? errorFicha.mensaje
+          : ganaderiaRuta && !cargando ? 'No se encontró la ficha solicitada.' : 'Comprobando acceso a la ficha…'}
+        {(!conectado || errorFicha?.animal === animalRuta || (ganaderiaRuta && !cargando)) &&
+          <a className="button button-outline" href="#mis-ganaderias">Volver a Mis ganaderías</a>}
+      </div>}
+      {sesion && espacio && <EspacioGanaderia oculto={!ganaderiaActiva} key={`${sesion.usuarioId}-${espacio.id}`}
+        ganaderia={espacio} ganaderias={ganaderias} sesion={sesion} conectado={conectado} animalRuta={ganaderiaActiva ? animalRuta : undefined}
+        onSeleccionar={id => { setSeleccionada(id); if (animalRuta) window.location.hash = 'mis-ganaderias' }} onSesionInvalida={onSesionInvalida}
         asignarCuenta={asignarCuenta} puedeAdministrar={puedeAdministrar}
         gestionAbierta={gestionar} onGestion={() => setGestionar(actual => !actual)} />}
     </section>

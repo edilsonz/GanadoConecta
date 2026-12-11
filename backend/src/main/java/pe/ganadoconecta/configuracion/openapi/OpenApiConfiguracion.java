@@ -62,7 +62,7 @@ class OpenApiConfiguracion {
             "CuentasControlador.establecerClavePorCorreo", "CuentasControlador.revocar", "CuentasControlador.revocarTodas");
     private static final Set<String> ERRORES_CON_CAMPOS = Set.of(
             "RegistroUsuarioControlador", "AutenticacionControlador", "GanaderiasControlador",
-            "AnimalesControlador", "ConsultasAnimalesControlador", "VacunacionesControlador",
+            "AnimalesControlador", "ConsultasAnimalesControlador", "GestionFichaControlador", "VacunacionesControlador",
             "HistorialSanitarioControlador", "AgendaSanitariaControlador", "ReproduccionControlador",
             "PartosControlador", "GenealogiaControlador");
 
@@ -188,7 +188,7 @@ class OpenApiConfiguracion {
                             .addProperty("hasta", new DateSchema())
                             .addProperty("animalId", new UUIDSchema())
                             .required(java.util.List.of("pregunta", "tema", "desde", "hasta")))));
-            case "CatalogoControlador.cargarFoto" -> operacion.requestBody(new RequestBody().required(true)
+            case "CatalogoControlador.cargarFoto", "GestionFichaControlador.agregarFoto" -> operacion.requestBody(new RequestBody().required(true)
                     .content(cuerpo("image/jpeg", new BinarySchema())
                             .addMediaType("image/png", new MediaType().schema(new BinarySchema()))));
             default -> { }
@@ -211,7 +211,11 @@ class OpenApiConfiguracion {
         for (String estado : contrato.estados().split(" ")) {
             ApiResponse respuesta = new ApiResponse().description(descripcion(estado));
             if ("200".equals(estado) || "201".equals(estado)) {
-                respuesta.content("CatalogoControlador.foto".equals(clave) ? cuerpo("image/jpeg", new BinarySchema()) : exito);
+                respuesta.content(switch (clave) {
+                    case "CatalogoControlador.foto", "GestionFichaControlador.imagen" -> cuerpo("image/jpeg", new BinarySchema());
+                    case "GestionFichaControlador.codigoQr" -> cuerpo("image/png", new BinarySchema());
+                    default -> exito;
+                });
             } else if (estado.startsWith("4") || estado.startsWith("5")) {
                 if (ERRORES_CON_CAMPOS.contains(clase) && !"415".equals(estado)) {
                     respuesta.content(cuerpo(JSON, new ObjectSchema().addProperty("codigo", new StringSchema())

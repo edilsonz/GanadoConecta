@@ -153,6 +153,15 @@ public class SeguridadConfiguracion {
                                 "/api/v1/ganaderias/*/agenda-sanitaria").authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/ganaderias/*/agenda-sanitaria/*/completar").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/animales/localizacion/*",
+                                "/api/v1/ganaderias/*/animales/*/resumen",
+                                "/api/v1/ganaderias/*/animales/*/qr",
+                                "/api/v1/ganaderias/*/animales/*/fotos",
+                                "/api/v1/ganaderias/*/animales/*/fotos/*").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/ganaderias/*/animales/*",
+                                "/api/v1/ganaderias/*/animales/*/fotos/*/principal").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/*/fotos").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/ganaderias/*/animales/*/fotos/*").authenticated()
                         .anyRequest().denyAll();
         })
                 .csrf(csrf -> csrf

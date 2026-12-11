@@ -42,3 +42,5 @@ documento que los contiene.
 
 Las evidencias se vincularán a resultados reales de pruebas. No se crean
 resultados ni carpetas de evidencias vacías.
+
+- [SPEC-14 Gestión ganadera avanzada](SPEC-14-gestion-ganadera-avanzada/spec.md) — Etapa 4, revisión local.

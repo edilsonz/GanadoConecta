@@ -1,6 +1,10 @@
 package pe.ganadoconecta.modulos.ganado.configuracion;
 
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
+import pe.ganadoconecta.modulos.ganado.adaptadores.salida.FotosFichaDirectorio;
+import pe.ganadoconecta.modulos.ganado.adaptadores.salida.GestionFichaPostgres;
+import pe.ganadoconecta.modulos.ganado.aplicacion.GestionFichaAnimal;
 import pe.ganadoconecta.modulos.ganado.aplicacion.RegistrarVenta;
 import pe.ganadoconecta.modulos.ganado.adaptadores.salida.VentasPostgres;
 import pe.ganadoconecta.modulos.ganado.aplicacion.ControlPeso;
@@ -29,6 +33,13 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.PermisoGanaderia;
 @Configuration(proxyBeanMethods = false)
 @Profile("postgres")
 public class GanadoConfiguracion {
+    @Bean GestionFichaAnimal gestionFichaAnimal(JdbcTemplate jdbc, AutorizarLecturaGanaderia leer,
+            AutorizarAccesoGanaderiaTransaccional escribir, UnidadDeTrabajo unidad,
+            ConsultasAnimales consultas, Clock reloj, @Value("${GANADOCONECTA_FOTOS_DIRECTORIO:}") String ruta) {
+        return new GestionFichaAnimal(new GestionFichaPostgres(jdbc), new FotosFichaDirectorio(ruta, jdbc),
+                leer, escribir, unidad, consultas, reloj);
+    }
+
     @Bean RegistrarVenta registrarVenta(UnidadDeTrabajo unidad, AutorizarAccesoGanaderiaTransaccional auth,
             JdbcTemplate jdbc, Clock reloj) {
         return new RegistrarVenta(unidad,auth,new VentasPostgres(jdbc),reloj);

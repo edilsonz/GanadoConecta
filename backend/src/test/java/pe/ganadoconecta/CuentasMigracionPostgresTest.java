@@ -57,7 +57,7 @@ class CuentasMigracionPostgresTest {
         jdbc.update("INSERT INTO catalogo.foto (id,anuncio_id,bytes,creada_en) VALUES (?,?,128,CURRENT_TIMESTAMP)",
                 foto, anuncio);
 
-        var vigente = Flyway.configure().dataSource(ds).cleanDisabled(true).load();
+        var vigente = Flyway.configure().dataSource(ds).target("25").cleanDisabled(true).load();
         vigente.migrate();
         vigente.validate();
         assertThat(vigente.info().current().getVersion().getVersion()).isEqualTo("25");
@@ -78,6 +78,25 @@ class CuentasMigracionPostgresTest {
                 WHERE m.id=? AND a.id=? AND m.usuario_id=? AND a.creado_por=? AND m.rol='PROPIETARIO'
                   AND m.estado='ACTIVA' AND a.nombre='Animal sintético anterior'
                 """, Integer.class, membresia, animal, propietario, propietario)).isEqualTo(1);
+
+        UUID medida = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO ganado.medicion_peso(id,ganaderia_id,animal_id,kilos,fecha,actor_id,registrado_en)
+                VALUES (?,?,?,200,'2026-01-01',?,CURRENT_TIMESTAMP)
+                """, medida, ganaderia, animal, propietario);
+        var actual = Flyway.configure().dataSource(ds).cleanDisabled(true).load();
+        actual.migrate();
+        actual.validate();
+        assertThat(actual.info().current().getVersion().getVersion()).isEqualTo("26");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM ganado.animal a
+                JOIN identidad.membresia m ON m.ganaderia_id=a.ganaderia_id
+                JOIN identidad.usuario u ON u.id=m.usuario_id
+                JOIN catalogo.anuncio an ON an.animal_id=a.id
+                JOIN catalogo.foto f ON f.anuncio_id=an.id
+                JOIN ganado.medicion_peso p ON p.animal_id=a.id
+                WHERE a.id=? AND m.id=? AND u.id=? AND f.id=? AND p.id=? AND a.version=1
+                """, Long.class, animal, membresia, propietario, foto, medida)).isEqualTo(1L);
 
         new TransactionTemplate(new DataSourceTransactionManager(ds)).executeWithoutResult(status -> {
             assertThat(acceso(jdbc, propietario)).isTrue();

@@ -50,3 +50,15 @@ La existencia de diagramas PNG no demuestra que reflejen las decisiones nuevas.
 - Búsqueda de fuentes editables en el árbol del repositorio: no se encontraron archivos asociados a esos PNG.
 - git diff --check sin errores. Índice sin cambios preparados; rama develop, HEAD y main conservados.
 - No se ejecutaron pruebas unitarias, de integración, E2E ni de carga. No hay cambios en imágenes ni código.
+
+### Etapa 4 de la versión final
+
+| Alcance | Trazabilidad |
+|---|---|
+| Listado y ficha privada, roles y continuidad de altas | SPEC-14 CA01, CA02, CA05, CA07 y CA08. SPEC-01, SPEC-04, SPEC-06 y SPEC-13 |
+| Edición versionada, auditoría y fotos | SPEC-14 CA02–CA05. SPEC-08 y SPEC-09 para la proyección pública y venta |
+| QR, genealogía e historiales | SPEC-14 CA06 y CA07. SPEC-02, SPEC-03, SPEC-05 y SPEC-07 |
+
+[Contratos y aceptación](../../specs/SPEC-14-gestion-ganadera-avanzada/spec.md) · [Plan](../../specs/SPEC-14-gestion-ganadera-avanzada/plan.md) · [Tareas](../../specs/SPEC-14-gestion-ganadera-avanzada/tasks.md)
+
+- El cierre visual y técnico cubre SPEC-14 CA01–CA08. [Regresión y evidencia de permisos, navegación y presentación](../../specs/SPEC-14-gestion-ganadera-avanzada/tasks.md).
