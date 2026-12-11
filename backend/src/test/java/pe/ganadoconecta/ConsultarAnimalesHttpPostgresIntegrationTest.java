@@ -1,6 +1,25 @@
 package pe.ganadoconecta;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -36,6 +55,15 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.TokensAcceso;
 @ActiveProfiles("postgres")
 @EnabledIfSystemProperty(named = "ganadoconecta.postgres.integration-test", matches = "true")
 class ConsultarAnimalesHttpPostgresIntegrationTest extends SoporteJwtPostgres {
+    private static final String ORIGEN = "https://127.0.0.1:15191";
+
+    @DynamicPropertySource
+    static void configurarFicha(DynamicPropertyRegistry propiedades) throws Exception {
+        Path directorio = Files.createTempDirectory("gc-pruebas-ficha-");
+        propiedades.add("GANADOCONECTA_FOTOS_DIRECTORIO", directorio::toString);
+        propiedades.add("ganadoconecta.seguridad.origen-permitido", () -> ORIGEN);
+    }
+
     private static final String PREFIJO = "consulta-animal-test-";
 
     @Autowired
@@ -52,6 +80,10 @@ class ConsultarAnimalesHttpPostgresIntegrationTest extends SoporteJwtPostgres {
     @AfterEach
     void limpiarDatosSinteticos() {
         transacciones.executeWithoutResult(estado -> {
+            jdbc.update("""
+                    DELETE FROM ganado.edicion_animal e USING identidad.usuario u
+                    WHERE e.actor_id=u.id AND u.email_normalizado LIKE ?
+                    """, PREFIJO + "%@ganadoconecta.invalid");
             jdbc.update("""
                     DELETE FROM ganado.operacion_confirmada o
                     USING identidad.usuario u
@@ -226,6 +258,124 @@ class ConsultarAnimalesHttpPostgresIntegrationTest extends SoporteJwtPostgres {
         ficha(propietario.jwt(), ganaderiaId, UUID.randomUUID(), "?extra=1")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("SOLICITUD_INVALIDA"));
+    }
+
+    @Test
+    void editaConVersionYAuditoriaSinCambiarIdentidad() throws Exception {
+        Cuenta propietario = crearCuenta("editor-ficha");
+        Cuenta otro = crearCuenta("lector-ficha");
+        UUID ganaderia = crearGanaderia(propietario);
+        UUID animal = UUID.randomUUID();
+        insertarAnimal(ganaderia, propietario.usuarioId(), animal, Instant.now(), "Antes");
+        crearMembresia(ganaderia, otro.usuarioId(), "LECTOR");
+        String ruta = "/api/v1/ganaderias/" + ganaderia + "/animales/" + animal;
+        String cambio = """
+                {"version":1,"nombre":"Después","raza":"Brown Swiss","categoria":"VACA",
+                 "areteFrente":"GC-7","areteReverso":"GC-8","coloresIdentificacionTextil":"Azul",
+                 "ubicacionIdentificacionTextil":"IZQUIERDA"}
+                """;
+        mvc.perform(conCsrf(put(ruta), otro.jwt()).contentType(MediaType.APPLICATION_JSON).content(cambio))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(ruta).header(HttpHeaders.AUTHORIZATION, "Bearer " + propietario.jwt())
+                .contentType(MediaType.APPLICATION_JSON).content(cambio)).andExpect(status().isForbidden());
+        mvc.perform(conCsrf(put(ruta), propietario.jwt()).contentType(MediaType.APPLICATION_JSON).content(cambio))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        mvc.perform(conCsrf(put(ruta), propietario.jwt()).contentType(MediaType.APPLICATION_JSON).content(cambio))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("VERSION_INCOMPATIBLE"));
+        ficha(propietario.jwt(), ganaderia, animal, "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.animalId").value(animal.toString()))
+                .andExpect(jsonPath("$.sexo").value("HEMBRA")).andExpect(jsonPath("$.nombre").value("Después"));
+        assertThat(jdbc.queryForObject("""
+                SELECT cambios->'nombre'->>'anterior' FROM ganado.edicion_animal
+                WHERE animal_id=? AND actor_id=? AND version=2
+                """, String.class, animal, propietario.usuarioId())).isEqualTo("Antes");
+        listar(otro.jwt(), ganaderia, "?arete=GC-8&categoria=VACA&raza=swiss&sexo=HEMBRA&estado=ACTIVO")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].animalId").value(animal.toString()));
+        mvc.perform(get(ruta + "/resumen").header(HttpHeaders.AUTHORIZATION, "Bearer " + otro.jwt()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.actividad[0].tipo").value("EDICION"));
+    }
+
+    @Test
+    void galeriaPrivadaAislaArchivosYPermitePrincipalYRetiro() throws Exception {
+        Cuenta propietario = crearCuenta("dueno-fotos");
+        Cuenta ajeno = crearCuenta("ajeno-fotos");
+        UUID ganaderia = crearGanaderia(propietario);
+        UUID animal = UUID.randomUUID();
+        insertarAnimal(ganaderia, propietario.usuarioId(), animal, Instant.now(), "Foto sintética");
+        String ruta = "/api/v1/ganaderias/" + ganaderia + "/animales/" + animal + "/fotos";
+        var png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(500, 320, BufferedImage.TYPE_INT_RGB), "png", png);
+        mvc.perform(conCsrf(post(ruta), propietario.jwt()).contentType(MediaType.IMAGE_PNG).content(new byte[]{1, 2, 3}))
+                .andExpect(status().isUnprocessableEntity());
+        try {
+            JsonNode primera = json(mvc.perform(conCsrf(post(ruta), propietario.jwt()).contentType(MediaType.IMAGE_PNG)
+                    .content(png.toByteArray())).andExpect(status().isCreated()).andReturn());
+            JsonNode segunda = json(mvc.perform(conCsrf(post(ruta), propietario.jwt()).contentType(MediaType.IMAGE_PNG)
+                    .content(png.toByteArray())).andExpect(status().isCreated()).andReturn());
+            String primero = primera.path("id").asText(), segundo = segunda.path("id").asText();
+            assertThat(primera.path("principal").asBoolean()).isTrue();
+            for (int i = 0; i < 3; i++) {
+                mvc.perform(conCsrf(post(ruta), propietario.jwt()).contentType(MediaType.IMAGE_PNG)
+                        .content(png.toByteArray())).andExpect(status().isCreated());
+            }
+            mvc.perform(conCsrf(post(ruta), propietario.jwt()).contentType(MediaType.IMAGE_PNG)
+                    .content(png.toByteArray())).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.codigo").value("LIMITE_FOTOS"));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM ganado.foto_ficha WHERE animal_id=?",
+                    Long.class, animal)).isEqualTo(5L);
+            mvc.perform(get(ruta + "/" + primero).header(HttpHeaders.AUTHORIZATION, "Bearer " + ajeno.jwt()))
+                    .andExpect(status().isForbidden());
+            byte[] miniatura = mvc.perform(get(ruta + "/" + primero + "?miniatura=true")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + propietario.jwt())).andExpect(status().isOk())
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                    .andReturn().getResponse().getContentAsByteArray();
+            assertThat(ImageIO.read(new ByteArrayInputStream(miniatura)).getWidth()).isEqualTo(320);
+            mvc.perform(conCsrf(put(ruta + "/" + segundo + "/principal"), propietario.jwt()))
+                    .andExpect(status().isNoContent());
+            listar(propietario.jwt(), ganaderia, "").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].fotoPrincipalId").value(segundo));
+            mvc.perform(conCsrf(delete(ruta + "/" + segundo), propietario.jwt())).andExpect(status().isNoContent());
+            mvc.perform(get(ruta).header(HttpHeaders.AUTHORIZATION, "Bearer " + propietario.jwt()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].principal").value(true));
+        } finally {
+            for (UUID foto : jdbc.queryForList("SELECT id FROM ganado.foto_ficha WHERE animal_id=?", UUID.class, animal)) {
+                mvc.perform(conCsrf(delete(ruta + "/" + foto), propietario.jwt())).andExpect(status().isNoContent());
+            }
+        }
+    }
+
+    @Test
+    void qrContieneSoloUrlPrivadaYRevalidaMembresia() throws Exception {
+        Cuenta propietario = crearCuenta("qr-prop");
+        Cuenta lector = crearCuenta("qr-lector");
+        UUID ganaderia = crearGanaderia(propietario);
+        UUID animal = UUID.randomUUID();
+        crearMembresia(ganaderia, lector.usuarioId(), "LECTOR");
+        insertarAnimal(ganaderia, propietario.usuarioId(), animal, Instant.now(), "Nombre privado");
+        String ruta = "/api/v1/ganaderias/" + ganaderia + "/animales/" + animal + "/qr";
+        byte[] qr = mvc.perform(get(ruta).header(HttpHeaders.AUTHORIZATION, "Bearer " + lector.jwt()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var imagen = ImageIO.read(new ByteArrayInputStream(qr));
+        var fuente = new RGBLuminanceSource(imagen.getWidth(), imagen.getHeight(),
+                imagen.getRGB(0, 0, imagen.getWidth(), imagen.getHeight(), null, 0, imagen.getWidth()));
+        var codigo = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(fuente)),
+                java.util.Map.of(DecodeHintType.PURE_BARCODE, true));
+        assertThat(codigo.getText()).isEqualTo(ORIGEN + "/#animal/" + animal);
+        String localizada = "/api/v1/animales/localizacion/" + animal;
+        mvc.perform(get(localizada)).andExpect(status().isUnauthorized());
+        mvc.perform(get(localizada).header(HttpHeaders.AUTHORIZATION, "Bearer " + lector.jwt()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ganaderiaId").value(ganaderia.toString()));
+        revocar(ganaderia, lector.usuarioId());
+        for (String rutaPrivada : new String[]{ruta, localizada, "/api/v1/animales/localizacion/" + UUID.randomUUID()}) {
+            mvc.perform(get(rutaPrivada).header(HttpHeaders.AUTHORIZATION, "Bearer " + lector.jwt()))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.codigo").value("ANIMAL_NO_ENCONTRADO"));
+        }
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder conCsrf(
+            org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder, String jwt) {
+        return builder.with(csrf().asHeader()).header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt)
+                .header(HttpHeaders.ORIGIN, ORIGEN);
     }
 
     private org.springframework.test.web.servlet.ResultActions listar(

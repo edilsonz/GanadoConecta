@@ -66,3 +66,5 @@ para los parámetros de búsqueda, detalle, selección, favoritos y vista previa
 
 El refinamiento visual de la Etapa 3 conserva el contrato HTTP del catálogo.
 Se validaron el documento JSON registrado y los endpoints de documentación de Spring.
+
+El refinamiento UX de SPEC-14 conserva rutas, respuestas, cuerpos y controles de acceso. La copia Spring y el documento servido por Swagger se validaron durante el cierre. Los criterios del árbol privado, edición, galería y QR están en [SPEC-14](../../../specs/SPEC-14-gestion-ganadera-avanzada/spec.md).

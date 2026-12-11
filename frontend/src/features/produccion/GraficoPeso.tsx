@@ -1,11 +1,11 @@
+import { fechaVisible } from '../../shared/fechaVisible'
 import { useEffect, useId, useRef, useState } from 'react'
 
 const formato = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 })
 const dia = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const diaCompleto = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 const breve = (f: string) => dia.format(new Date(f + 'T00:00:00Z'))
 const detalle = (m: { fecha: string; kilos: number }) =>
-  diaCompleto.format(new Date(m.fecha + 'T00:00:00Z')) + ' · ' + formato.format(m.kilos) + ' kg'
+  fechaVisible(m.fecha) + ' · ' + formato.format(m.kilos) + ' kg'
 
 function escalaPeso(bajo: number, alto: number) {
   const margen = Math.max(1, (alto - bajo) * .15)
@@ -83,7 +83,7 @@ export function GraficoPeso({ mediciones }: { mediciones: { id: string; kilos: n
     <figcaption>{datos.length} {datos.length === 1 ? 'medición' : 'mediciones'} · Último peso <strong>{formato.format(datos.at(-1)!.kilos)} kg</strong></figcaption>
     <details className="grafico-peso-datos" onToggle={e => setTablaAbierta(e.currentTarget.open)}><summary>Ver datos del gráfico</summary>
       {tablaAbierta && <table className="workspace-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Peso en kg</th></tr></thead>
-        <tbody>{datos.map(m => <tr key={m.id}><td>{m.fecha}</td><td>{formato.format(m.kilos)}</td></tr>)}</tbody>
+        <tbody>{datos.map(m => <tr key={m.id}><td><time dateTime={m.fecha}>{fechaVisible(m.fecha)}</time></td><td>{formato.format(m.kilos)}</td></tr>)}</tbody>
       </table>}
     </details>
   </figure>

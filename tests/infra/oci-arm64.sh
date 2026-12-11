@@ -78,9 +78,9 @@ worker=$(https sw.js)
 grep -Fq precacheAndRoute <<<"$worker"
 
 psql() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ganadoconecta "$@"; }
-comprobacion='migraciones Flyway V1–V25'
+comprobacion='migraciones Flyway V1–V26'
 test "$(psql -c 'SELECT count(*) FROM flyway_schema_history WHERE NOT success')" = 0
-test "$(psql -c "SELECT count(DISTINCT version) FROM flyway_schema_history WHERE success AND version IN (SELECT generate_series(1,25)::text)")" = 25
+test "$(psql -c "SELECT count(DISTINCT version) FROM flyway_schema_history WHERE success AND version IN (SELECT generate_series(1,26)::text)")" = 26
 comprobacion='rol PostgreSQL sin privilegio de superusuario'
 test "$(psql -c "SELECT rolsuper FROM pg_roles WHERE rolname='ganadoconecta_app'")" = f
 

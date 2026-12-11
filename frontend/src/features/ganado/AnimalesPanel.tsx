@@ -1,7 +1,10 @@
+import { fechaVisible } from '../../shared/fechaVisible'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import type { AccionGanaderia, VistaGanaderia } from '../../app/layout/EspacioGanaderia'
 import { Icono } from '../../shared/ui/Icono'
 import { consultarPesos, type MedicionPeso } from '../produccion/pesosApi'
+import { EdicionFicha, EtiquetaQr, GaleriaFicha, MiniaturaFicha, ResumenAvanzado } from './FichaAvanzada'
+import { rutaFicha, listarFotos } from './gestionFichaApi'
 import { FichaAnimalTabs, type SeccionFicha } from './FichaAnimalTabs'
 import { categoriasPorSexo, crearSolicitud, etiquetasCategoria, fechaHoyLima, formularioAnimalModificado,
   formularioInicial, validarFormulario, type FormularioAnimal } from './formularioAnimal'
@@ -25,6 +28,7 @@ import {
   listarAnimales,
   registrarAnimal,
   type Animal,
+  type FiltrosAnimales,
   type CategoriaAnimal,
   type SolicitudRegistroAnimal,
   type SexoAnimal,
@@ -68,6 +72,8 @@ type AnimalesPanelProps = {
   onRolEnLineaChange?: (rol: RolGanaderia | null, comprobado: boolean) => void
   onPendientesChange?: (cantidad: number) => void
   accion?: AccionGanaderia
+  animalRuta?: string
+  usarRutaPrivada?: boolean
 }
 
 const vistasDeFicha: Partial<Record<VistaGanaderia, SeccionFicha>> = {
@@ -188,9 +194,13 @@ function descripcionAnimal(animal: Animal) {
   const textil = animal.coloresIdentificacionTextil
     ? `Lana/cinta: ${animal.coloresIdentificacionTextil}` : null
   return [animal.categoria ? etiquetasCategoria[animal.categoria] : null,
-    animal.raza, animal.areteFrente, textil]
+    animal.raza, [animal.areteFrente, animal.areteReverso].filter(Boolean).join(' / '),
+    textil && (textil + ' (' + (animal.ubicacionIdentificacionTextil === 'AMBAS'
+      ? 'ambas orejas' : animal.ubicacionIdentificacionTextil === 'IZQUIERDA' ? 'izquierda' : 'derecha') + ')')]
     .filter(Boolean).join(' · ') || 'Sin datos descriptivos adicionales'
 }
+
+const formatoPesoLista = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 })
 
 function edadAnimal(fecha: string) {
   const [a, m, d] = fecha.split('-').map(Number)
@@ -201,9 +211,10 @@ function edadAnimal(fecha: string) {
 }
 
 export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
-  vista = 'ganado', onRolEnLineaChange, onPendientesChange, accion }: AnimalesPanelProps) {
+  vista = 'ganado', onRolEnLineaChange, onPendientesChange, accion, animalRuta, usarRutaPrivada }: AnimalesPanelProps) {
   const [acceso, setAcceso] = useState<AccesoGanaderia | null>(null)
   const [animales, setAnimales] = useState<Animal[]>([])
+  const [candidatos, setCandidatos] = useState<Animal[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [formulario, setFormulario] = useState<FormularioAnimal>(formularioInicial)
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -216,8 +227,14 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   const [pendienteIncierto, setPendienteIncierto] = useState<SolicitudRegistroAnimal | null>(null)
   const [animalIdActual, setAnimalIdActual] = useState<string | null>(null)
   const [ficha, setFicha] = useState<Animal | null>(null)
-  const [buscar, setBuscar] = useState('')
-  const [sexoListado, setSexoListado] = useState<Animal['sexo'] | ''>('')
+  const [filtros, setFiltros] = useState<FiltrosAnimales>({})
+  const [filtrosAplicados, setFiltrosAplicados] = useState(false)
+  const filtrosVigentes = useRef<FiltrosAnimales | undefined>(undefined)
+  const [seccionActiva, setSeccionActiva] = useState<SeccionFicha>('general')
+  const [dialogo, setDialogo] = useState<'edicion' | 'qr'>()
+  const [fotoActual, setFotoActual] = useState<string>()
+  const [estadoFoto, setEstadoFoto] = useState<'cargando' | 'lista' | 'error'>('cargando')
+  const solicitudFicha = useRef(0)
   const [alta, setAlta] = useState<'individual' | 'lote' | null>(null)
   const lanzadorAlta = useRef<HTMLButtonElement>(null)
   const [calendarioVisitado, setCalendarioVisitado] = useState(false)
@@ -344,6 +361,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       void bloquearAccesoOffline(ambitoLocal).catch(() => undefined)
       setAcceso(null)
       setAnimales([])
+      setCandidatos([])
       setEstadoListado('ERROR')
       setPendientesLocales([])
       setPendientesSanitarios([])
@@ -354,8 +372,12 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
 
   async function cargarPrimeraPagina() {
     try {
-      const pagina = await listarAnimales(ganaderia.id, sesion.accessToken)
+      const filtros = filtrosVigentes.current
+      const pagina = await (filtros ? listarAnimales(ganaderia.id, sesion.accessToken, undefined, filtros)
+        : listarAnimales(ganaderia.id, sesion.accessToken))
+      if (filtros !== filtrosVigentes.current) return
       setAnimales(pagina.items)
+      if (!filtros) setCandidatos(pagina.items)
       setCursor(pagina.siguienteCursor)
       setEstadoListado('LISTO')
     } catch (error) {
@@ -522,6 +544,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
           const pagina = await listarAnimales(ganaderia.id, sesion.accessToken)
           if (!activo) return
           setAnimales(pagina.items)
+          setCandidatos(pagina.items)
           setCursor(pagina.siguienteCursor)
           setEstadoListado('LISTO')
         } catch (error) {
@@ -727,7 +750,10 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     setCargandoMas(true)
     setMensaje(null)
     try {
-      const pagina = await listarAnimales(ganaderia.id, sesion.accessToken, cursor)
+      const filtros = filtrosVigentes.current
+      const pagina = await (filtros ? listarAnimales(ganaderia.id, sesion.accessToken, cursor, filtros)
+        : listarAnimales(ganaderia.id, sesion.accessToken, cursor))
+      if (filtros !== filtrosVigentes.current) return
       setAnimales(actuales => {
         const porId = new Map(actuales.map(animal => [animal.animalId, animal]))
         pagina.items.forEach(animal => porId.set(animal.animalId, animal))
@@ -742,14 +768,19 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   }
 
   async function abrirFicha(animalId: string) {
+    const orden = ++solicitudFicha.current
+    setDialogo(undefined)
+    setFotoActual(undefined)
+    setEstadoFoto('cargando')
     setCargandoFicha(true)
     setMensaje(null)
     try {
-      setFicha(await consultarAnimal(ganaderia.id, animalId, sesion.accessToken))
+      const animal = await consultarAnimal(ganaderia.id, animalId, sesion.accessToken)
+      if (orden === solicitudFicha.current) setFicha(animal)
     } catch (error) {
-      aplicarFallo(fallo(error))
+      if (orden === solicitudFicha.current) { setFicha(null); aplicarFallo(fallo(error)) }
     } finally {
-      setCargandoFicha(false)
+      if (orden === solicitudFicha.current) setCargandoFicha(false)
     }
   }
 
@@ -777,18 +808,85 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     if (cargandoFicha) return
     if (fichaId) encabezadoFicha.current?.focus()
     else if (filaFicha.current?.isConnected) {
-      filaFicha.current.focus()
-      filaFicha.current = null
+      const fila = filaFicha.current
+      if (!usarRutaPrivada) {
+        fila.focus()
+        filaFicha.current = null
+        return
+      }
+      const marco = requestAnimationFrame(() => {
+        if (!fila.isConnected || fila.closest('[hidden]')) return
+        fila.focus()
+        filaFicha.current = null
+      })
+      return () => cancelAnimationFrame(marco)
     }
-  }, [cargandoFicha, fichaId])
+  }, [cargandoFicha, fichaId, usarRutaPrivada])
   const enCalendario = vista === 'calendario'
   const seccionFicha = vistasDeFicha[vista]
-  const verListado = enGanado || Boolean(seccionFicha && !ficha && !cargandoFicha)
+  const detalleAbierto = Boolean((ficha || cargandoFicha) && (enGanado || seccionFicha))
+  const verListado = !detalleAbierto && (enGanado || Boolean(seccionFicha))
   const puedeAdministrarAnuncios = acceso?.rol === 'PROPIETARIO' && !navegadorSinConexion
-  const termino = buscar.trim().toLocaleLowerCase('es')
-  const animalesVisibles = animales.filter(animal => (!sexoListado || animal.sexo === sexoListado) &&
-    (!termino || [tituloAnimal(animal), animal.areteFrente, animal.areteReverso]
-      .some(texto => texto?.toLocaleLowerCase('es').includes(termino))))
+  const alFallarFicha = (error: unknown) => {
+    const e = fallo(error)
+    if (e.tipo === 'sesion' || e.tipo === 'permiso') aplicarFallo(e)
+  }
+  const rutaPrevia = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!usarRutaPrivada) return
+    if (!animalRuta) {
+      if (rutaPrevia.current) {
+        solicitudFicha.current++
+        setFicha(null)
+        setCargandoFicha(false)
+        setDialogo(undefined)
+      }
+      rutaPrevia.current = undefined
+      return
+    }
+    if (!acceso || cargando || modoSinConexion || navegadorSinConexion) return
+    if (rutaPrevia.current === animalRuta && (fichaId === animalRuta || cargandoFicha)) return
+    if (rutaPrevia.current === animalRuta) return
+    rutaPrevia.current = animalRuta
+    setAlta(null)
+    void abrirFicha(animalRuta)
+  }, [animalRuta, acceso, cargando, fichaId, cargandoFicha, modoSinConexion, navegadorSinConexion, usarRutaPrivada])
+  useEffect(() => {
+    if (!fichaId || !usarRutaPrivada || !acceso || navegadorSinConexion || modoSinConexion) return
+    const abortar = new AbortController()
+    void listarFotos({ ganaderiaId: ganaderia.id, animalId: fichaId, token: sesion.accessToken }, abortar.signal)
+      .then(lista => {
+        if (abortar.signal.aborted) return
+        setFotoActual(lista.find(f => f.principal)?.id)
+        setEstadoFoto('lista')
+      }).catch(error => {
+        if (abortar.signal.aborted) return
+        setEstadoFoto('error')
+        alFallarFicha(error)
+      })
+    return () => abortar.abort()
+  }, [fichaId, ganaderia.id, sesion.accessToken, usarRutaPrivada, acceso, navegadorSinConexion, modoSinConexion])
+
+  function volverListado() {
+    if (usarRutaPrivada && animalRuta) {
+      window.location.hash = 'mis-ganaderias'
+      return
+    }
+    solicitudFicha.current++
+    setFicha(null)
+    setCargandoFicha(false)
+  }
+
+  function consultarFiltros(evento: FormEvent) {
+    evento.preventDefault()
+    if (actualizandoLista || cargandoMas) return
+    const solicitud = { ...filtros, buscar: filtros.buscar?.trim(), raza: filtros.raza?.trim() }
+    const usaFiltros = Object.values(solicitud).some(Boolean)
+    filtrosVigentes.current = usaFiltros ? solicitud : undefined
+    setFiltrosAplicados(usaFiltros)
+    setCursor(null)
+    void actualizarLista()
+  }
 
   useEffect(() => {
     if (enCalendario) setCalendarioVisitado(true)
@@ -852,7 +950,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
 
   return (
     <section className="animals-panel" id="mis-animales" data-modulo={vista} aria-labelledby="animals-title">
-      <div className="animals-heading">
+      <div className="animals-heading" hidden={enGanado && detalleAbierto}>
         <div>
           <p className="eyebrow"><span className="small-rule" /> MI GANADO</p>
           <h3 id="animals-title">{titulosDeVista[vista] ?? 'Mis animales'}</h3>
@@ -873,7 +971,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
 
       {mensaje && <div className="form-notice animals-notice" role="status">{mensaje}</div>}
       <div className={enGanado ? 'animals-stage animals-stage-ganado' : 'animals-stage'}
-        data-flujo={enGanado && alta && puedeRegistrar ? 'alta' : (ficha || cargandoFicha) && (enGanado || seccionFicha) ? 'ficha' : 'lista'}>
+        data-flujo={enGanado && alta && puedeRegistrar ? 'alta' : detalleAbierto ? 'ficha' : 'lista'}>
       {cargando ? (
         <p className="animals-loading" role="status">Verificando acceso y consultando animales…</p>
       ) : !acceso ? (
@@ -897,34 +995,58 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                   : 'No se confirmó si existen animales. Pulsa «Actualizar» para volver a intentarlo.'}</p>
               </div>
             )}
-            {animales.length > 0 && <div className="animal-filters">
-              <label className="form-field animal-search">Buscar en los animales cargados
-                <input type="search" value={buscar} onChange={event => setBuscar(event.target.value)} />
+            {!navegadorSinConexion && !modoSinConexion && <form className="ficha-filtros" onSubmit={consultarFiltros}>
+              <label className="form-field">Buscar por nombre, arete o raza
+                <input type="search" maxLength={100} value={filtros.buscar ?? ''} onChange={e => setFiltros({ ...filtros, buscar: e.target.value })} />
+              </label>
+              <details className="ficha-filtros-opciones">
+                <summary>Más filtros{filtrosAplicados ? ' · activos' : ''}</summary>
+                <div className="ficha-filtros-grid">
+              <label className="form-field">Raza
+                <input type="search" maxLength={100} value={filtros.raza ?? ''} onChange={e => setFiltros({ ...filtros, raza: e.target.value })} />
+              </label>
+              <label className="form-field">Categoría
+                <select value={filtros.categoria ?? ''} onChange={e => setFiltros({ ...filtros, categoria: e.target.value as FiltrosAnimales['categoria'] })}>
+                  <option value="">Todas</option>{Object.entries(etiquetasCategoria).map(([clave, nombre]) => <option key={clave} value={clave}>{nombre}</option>)}
+                </select>
               </label>
               <label className="form-field">Filtrar por sexo
-                <select value={sexoListado} onChange={event => setSexoListado(event.target.value as typeof sexoListado)}>
+                <select value={filtros.sexo ?? ''} onChange={e => setFiltros({ ...filtros, sexo: e.target.value as FiltrosAnimales['sexo'] })}>
                   <option value="">Todos</option><option value="HEMBRA">Hembras</option><option value="MACHO">Machos</option>
                 </select>
               </label>
-            </div>}
+              <label className="form-field">Estado
+                <select value={filtros.estado ?? ''} onChange={e => setFiltros({ ...filtros, estado: e.target.value as FiltrosAnimales['estado'] })}>
+                  <option value="">Todos</option><option value="ACTIVO">Activo</option><option value="VENDIDO">Vendido</option>
+                </select>
+              </label>
+                </div>
+              </details>
+              <button className="button button-outline" type="submit" disabled={actualizandoLista || cargandoMas}>Aplicar filtros</button>
+            </form>}
             {estadoListado === 'LISTO' && animales.length === 0 ? (
-              <div className="animals-empty"><p>Aún no hay animales registrados en esta ganadería.</p></div>
+              <div className="animals-empty"><p>{filtrosAplicados ? "Ningún animal coincide con los filtros." : "Aún no hay animales registrados en esta ganadería."}</p></div>
             ) : animales.length > 0 && (
               <div className="animal-list" aria-label="Animales de la ganadería">
-                {animalesVisibles.length === 0 && <p>No hay coincidencias entre los animales cargados.</p>}
-                {animalesVisibles.map(animal => (
+                {animales.map(animal => (
                   <button className="animal-option" type="button" key={animal.animalId}
                     aria-expanded={fichaId === animal.animalId}
                     aria-controls={fichaId === animal.animalId ? 'ficha-animal-activa' : undefined}
                     onClick={event => {
                       setAlta(null)
                       filaFicha.current = event.currentTarget
-                      void abrirFicha(animal.animalId)
+                      if (usarRutaPrivada) window.location.hash = rutaFicha(animal.animalId)
+                      else void abrirFicha(animal.animalId)
                     }}>
-                    <span className="gc-avatar-animal"><Icono nombre="ganado"/></span>
-                    <span className="gc-nombre-animal"><strong>{tituloAnimal(animal)}</strong><small>{descripcionAnimal(animal)}</small></span>
+                    <MiniaturaFicha acceso={{ ganaderiaId: ganaderia.id, animalId: animal.animalId, token: sesion.accessToken }} id={rolEnLinea ? animal.fotoPrincipalId : undefined}/>
+                    <span className="gc-nombre-animal">
+                      <strong>{tituloAnimal(animal)}</strong>
+                      <small>{descripcionAnimal(animal)}</small>
+                      <small>{animal.sexo === 'HEMBRA' ? 'Hembra' : 'Macho'}{animal.fechaNacimiento ? ' · ' + edadAnimal(animal.fechaNacimiento) : ''}</small>
+                      {animal.ultimoPeso != null && <small className="gc-peso-lista">{formatoPesoLista.format(animal.ultimoPeso)} kg</small>}
+                    </span>
                     <span className="gc-estado-animal" data-vendido={animal.estado === 'VENDIDO'}>{animal.estado === 'VENDIDO' ? 'Vendido' : 'Activo'}</span>
-                    <Icono nombre="flecha"/>
+                    <span className="gc-abrir-ficha">Ver ficha <Icono nombre="flecha"/></span>
                   </button>
                 ))}
               </div>
@@ -1016,23 +1138,31 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
           {cargandoFicha ? <p role="status">Consultando ficha…</p> : ficha && (
             <>
               <div className="animal-detail-heading">
-                <span className="gc-avatar-animal gc-avatar-ficha"><Icono nombre="ganado"/></span>
+                <MiniaturaFicha grande acceso={{ ganaderiaId: ganaderia.id, animalId: ficha.animalId, token: sesion.accessToken }} id={rolEnLinea ? fotoActual : undefined}
+                  consultando={Boolean(usarRutaPrivada && rolEnLinea && estadoFoto === 'cargando')} errorConsulta={estadoFoto === 'error'}/>
                 <div className="gc-titulo-ficha"><p className="eyebrow">Ficha individual</p>
                   <h4 tabIndex={-1} ref={encabezadoFicha}>{tituloAnimal(ficha)}</h4>
                   <p>{descripcionAnimal(ficha)}</p>
                   <p>{ficha.sexo === 'HEMBRA' ? 'Hembra' : 'Macho'}{ficha.fechaNacimiento && ' · ' + edadAnimal(ficha.fechaNacimiento) + (ficha.nacimientoEstimado ? ' aprox.' : '')}</p>
                   <span className="gc-estado-animal" data-vendido={ficha.estado === 'VENDIDO'}>{ficha.estado === 'VENDIDO' ? 'Vendido' : 'Activo'}</span>
-                  {ultimoPeso && rolEnLinea && <p>Último peso <strong>{new Intl.NumberFormat('es-PE').format(ultimoPeso.kilos)} kg</strong> · {ultimoPeso.fecha}</p>}
+                  {ultimoPeso && rolEnLinea && <p>Último peso <strong>{new Intl.NumberFormat('es-PE').format(ultimoPeso.kilos)} kg</strong> · <time dateTime={ultimoPeso.fecha}>{fechaVisible(ultimoPeso.fecha)}</time></p>}
                 </div>
-                <button className="button button-outline" type="button" onClick={() => setFicha(null)}>Volver al listado</button>
+                <div className="ficha-acciones">
+                  <button className="button button-outline" type="button" onClick={volverListado}>Volver al listado</button>
+                  {usarRutaPrivada && rolEnLinea && <button className="button button-outline" type="button" onClick={() => setDialogo('qr')}>Etiqueta QR</button>}
+                  {usarRutaPrivada && rolEnLinea && puedeRegistrar && <button className="button button-primary" type="button" onClick={() => setDialogo('edicion')}>Editar ficha</button>}
+                  {usarRutaPrivada && !rolEnLinea && <small>La edición, el QR y las fotos privadas requieren conexión.</small>}
+                </div>
               </div>
-              <FichaAnimalTabs key={ficha.animalId} sugerida={seccionFicha ?? 'general'} contenido={{
+              <FichaAnimalTabs key={ficha.animalId} sugerida={seccionFicha ?? 'general'} alSeleccionar={setSeccionActiva} contenido={{
                 general: <>
+                  {usarRutaPrivada && rolEnLinea && <ResumenAvanzado activa={seccionActiva === 'general'} key={ficha.animalId + ':' + ficha.version} acceso={{ ganaderiaId: ganaderia.id,
+                    animalId: ficha.animalId, token: sesion.accessToken }} onError={alFallarFicha} />}
                   <section className="gc-ficha-grupo"><h5>Datos del animal</h5><dl>
                     <div><dt>Sexo</dt><dd>{ficha.sexo === 'HEMBRA' ? 'Hembra' : 'Macho'}</dd></div>
                     <div><dt>Categoría</dt><dd>{ficha.categoria ? etiquetasCategoria[ficha.categoria] : 'No indicada'}</dd></div>
                     <div><dt>Raza</dt><dd>{ficha.raza || 'No indicada'}</dd></div>
-                    <div><dt>Nacimiento</dt><dd>{ficha.fechaNacimiento || 'No indicado'}{ficha.nacimientoEstimado ? ' (aproximado)' : ''}</dd></div>
+                    <div><dt>Nacimiento</dt><dd>{ficha.fechaNacimiento ? <time dateTime={ficha.fechaNacimiento}>{fechaVisible(ficha.fechaNacimiento)}</time> : 'No indicado'}{ficha.nacimientoEstimado ? ' (aproximado)' : ''}</dd></div>
                     <div><dt>Estado</dt><dd>{ficha.estado === 'VENDIDO' ? 'Vendido' : 'Activo'}</dd></div>
                   </dl></section>
                   <section className="gc-ficha-grupo"><h5>Identificación</h5><dl>
@@ -1062,16 +1192,23 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                 </div>,
                 reproduccion: <div className="ficha-temas">
                   <ReproduccionPanel ganaderiaId={ganaderia.id} animal={ficha}
-                    animales={animales} accessToken={sesion.accessToken}
+                    animales={candidatos} accessToken={sesion.accessToken}
                     puedeEscribir={puedeRegistrar} onSesionInvalida={onSesionInvalida} />
                   <PartosPanel ganaderiaId={ganaderia.id} madre={ficha}
-                    animales={animales} accessToken={sesion.accessToken}
+                    animales={candidatos} accessToken={sesion.accessToken}
                     puedeEscribir={puedeRegistrar} onSesionInvalida={onSesionInvalida} />
                 </div>,
                 peso: <>
                   <PesosPanel key={ficha.animalId} ganaderiaId={ganaderia.id} animalId={ficha.animalId}
                     token={sesion.accessToken} puedeEscribir={puedeRegistrar} onSesionInvalida={onSesionInvalida} />
                 </>,
+                fotos: usarRutaPrivada ? <GaleriaFicha acceso={{ ganaderiaId: ganaderia.id, animalId: ficha.animalId, token: sesion.accessToken }}
+                  conectado={Boolean(rolEnLinea)} puedeEditar={puedeRegistrar} onError={alFallarFicha}
+                  alCambiar={id => {
+                    setFotoActual(id)
+                    setEstadoFoto('lista')
+                    setAnimales(actuales => actuales.map(a => a.animalId === ficha.animalId ? { ...a, fotoPrincipalId: id } : a))
+                  }} /> : undefined,
                 anuncios: puedeAdministrarAnuncios ? <div className="ficha-temas">
                   <AnunciosPanel key={`anuncios-${ficha.animalId}-${ficha.estado}`} ganaderiaId={ganaderia.id}
                       animalId={ficha.animalId} token={sesion.accessToken} vendido={ficha.estado === 'VENDIDO'}
@@ -1085,10 +1222,18 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                 </div> : undefined,
                 genealogia: <>
                   <GenealogiaPanel ganaderiaId={ganaderia.id} animal={ficha}
-                    animales={animales} accessToken={sesion.accessToken}
+                    animales={candidatos} accessToken={sesion.accessToken}
                     puedeEscribir={puedeRegistrar} onSesionInvalida={onSesionInvalida} />
                 </>,
               }} />
+              {dialogo === 'edicion' && <EdicionFicha animal={ficha} acceso={{ ganaderiaId: ganaderia.id, animalId: ficha.animalId, token: sesion.accessToken }}
+                conectado={Boolean(rolEnLinea)} cerrar={() => setDialogo(undefined)} onError={alFallarFicha}
+                confirmado={(actual, aviso) => {
+                  setFicha(actual); setDialogo(undefined); setMensaje(aviso ?? null)
+                  void cargarPrimeraPagina().catch(e => alFallarFicha(e))
+                }} />}
+              {dialogo === 'qr' && rolEnLinea && <EtiquetaQr animal={ficha} acceso={{ ganaderiaId: ganaderia.id, animalId: ficha.animalId, token: sesion.accessToken }}
+                cerrar={() => setDialogo(undefined)} onError={alFallarFicha} />}
             </>
           )}
         </div>

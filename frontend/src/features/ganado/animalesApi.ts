@@ -21,6 +21,8 @@ export type Animal = {
   estado: 'ACTIVO' | 'VENDIDO'
   version: number
   creadoEn: string
+  fotoPrincipalId?: string
+  ultimoPeso?: number
 }
 
 export type PaginaAnimales = {
@@ -152,7 +154,7 @@ function erroresPorCampo(body: unknown): Record<string, string> {
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
 }
 
-function convertirError(error: unknown): never {
+export function convertirError(error: unknown): never {
   if (error instanceof ErrorAnimal) throw error
   if (error instanceof ErrorRegistro) {
     if (error.tipo === 'conexion') throw new ErrorAnimal('conexion')
@@ -162,7 +164,7 @@ function convertirError(error: unknown): never {
   throw new ErrorAnimal('conexion')
 }
 
-function interpretarError(response: Response, body: unknown): never {
+export function interpretarError(response: Response, body: unknown): never {
   if (response.status === 400 || response.status === 413 || response.status === 422) {
     throw new ErrorAnimal('validacion', erroresPorCampo(body))
   }
@@ -203,14 +205,18 @@ function esResultado(valor: unknown, solicitud: SolicitudRegistroAnimalCompatibl
     && valor.advertencias.every(advertencia => advertencia === 'ARETE_COINCIDENTE')
 }
 
+export type FiltrosAnimales = { buscar?: string; raza?: string; sexo?: SexoAnimal | ''; categoria?: CategoriaAnimal | ''; estado?: Animal['estado'] | '' }
+
 export async function listarAnimales(
   ganaderiaId: string,
   accessToken: string,
   cursor?: string,
+  filtros?: FiltrosAnimales,
 ): Promise<PaginaAnimales> {
   try {
     const consulta = new URLSearchParams({ limit: '20' })
     if (cursor) consulta.set('cursor', cursor)
+    for (const [clave, valor] of Object.entries(filtros ?? {})) if (valor) consulta.set(clave, valor)
     const response = await fetch(
       `/api/v1/ganaderias/${encodeURIComponent(ganaderiaId)}/animales?${consulta}`,
       {

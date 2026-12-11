@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 import { ApiStatus } from './ApiStatus'
 import { AccesoCuenta } from '../features/cuenta/AccesoCuenta'
 import { RegistroCuenta } from '../features/cuenta/RegistroCuenta'
+import { animalDeRuta } from '../features/ganado/gestionFichaApi'
 import { esRutaCatalogo } from '../features/catalogo/rutasCatalogo'
 import { consultarPermisoAdministrativo } from '../features/administracion/administracionApi'
 import { consultarSesion, ErrorSesion, type SesionActiva } from '../features/cuenta/sesionApi'
@@ -47,6 +48,7 @@ export default function App() {
   const perfil = datosCuenta?.usuarioId === sesion?.usuarioId ? datosCuenta : undefined
   const registroAbierto = import.meta.env.VITE_REGISTRO_PUBLICO !== 'false' && capacidades?.registro !== false
   const puedeRegistrarse = registroAbierto && conectado && !sesion
+  const fichaRuta = animalDeRuta(vista)
   const mostrarCatalogo = esRutaCatalogo(vista)
   const token = sesion?.accessToken
   const [permisoAdministracion, setPermisoAdministracion] = useState<string>()
@@ -56,7 +58,7 @@ export default function App() {
   const vistaExterna = mostrarCatalogo || mostrarAdministracion || mostrarFlujoCuenta
   const mostrarRegistro = !vistaExterna && conectado && !sesion && vista === '#crear-cuenta'
   const mostrarAcceso = !vistaExterna && (sesion ? vista === '#mi-cuenta' : conectado &&
-    ['#iniciar-sesion', '#mi-cuenta', '#mis-ganaderias'].includes(vista))
+    (Boolean(fichaRuta) || ['#iniciar-sesion', '#mi-cuenta', '#mis-ganaderias'].includes(vista)))
   const mostrarPortada = !sesion && !vistaExterna && !mostrarRegistro && !mostrarAcceso
   const espacioActivo = Boolean(sesion && cuentaEn && !vistaExterna && !mostrarAcceso)
   const mostrarProductor = Boolean(sesion && !vistaExterna && !mostrarAcceso)
@@ -186,7 +188,7 @@ export default function App() {
         </VistaCuenta>)}
         {sesion && <div hidden={vistaExterna || mostrarAcceso}>
           {(mostrarProductor || productorMontado) && <Suspense fallback={<p role="status">Abriendo mi ganadería…</p>}>
-          <GanaderiasPanel key={sesion.usuarioId} sesion={sesion} conectado={conectado} onSesionInvalida={invalidarSesion}
+          <GanaderiasPanel key={sesion.usuarioId} animalRuta={fichaRuta} sesion={sesion} conectado={conectado} onSesionInvalida={invalidarSesion}
             asignarCuenta={setCuentaEn} puedeAdministrar={puedeAdministrar} />
           {conectado && !vistaExterna && !mostrarAcceso && <ModeracionPanel key={sesion.usuarioId}
             token={sesion.accessToken} onSesionInvalida={invalidarSesion} />}

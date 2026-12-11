@@ -1,3 +1,4 @@
+import { fechaVisible } from '../../shared/fechaVisible'
 import { FormularioPlegable } from '../../shared/ui/FormularioPlegable'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ErrorSanidad, listarVacunaciones, registrarVacunacion, type SolicitudVacunacion, type Vacunacion } from './vacunacionesApi'
@@ -113,9 +114,9 @@ export function VacunacionesPanel({ usuarioId, ganaderiaId, animalId, accessToke
     {estado === 'carga' && <p role="status">Consultando vacunaciones…</p>}
     {estado === 'error' && <p role="alert">No se pudieron cargar las vacunaciones. Los datos visibles podrían estar desactualizados.</p>}
     {estado === 'listo' && items.length === 0 && <p>Aún no hay vacunaciones registradas.</p>}
-    <ul className="gc-cronologia" data-modulo="sanidad">{items.map(v => <li key={v.eventId}><strong>{v.nombreVacuna}</strong> · <time dateTime={v.fechaAplicacion}>{v.fechaAplicacion}</time>
+    <ul className="gc-cronologia" data-modulo="sanidad">{items.map(v => <li key={v.eventId}><strong>{v.nombreVacuna}</strong> · <time dateTime={v.fechaAplicacion}>{fechaVisible(v.fechaAplicacion)}</time>
       {v.responsable && <p>Responsable: {v.responsable}</p>}{v.lote && <p>Lote: {v.lote}</p>}
-      {v.observaciones && <p>{v.observaciones}</p>}{v.proximaFecha && <p>Próxima fecha prevista: {v.proximaFecha} (indicada por el usuario)</p>}
+      {v.observaciones && <p>{v.observaciones}</p>}{v.proximaFecha && <p>Próxima fecha prevista: <time dateTime={v.proximaFecha}>{fechaVisible(v.proximaFecha)}</time> (indicada por el usuario)</p>}
     </li>)}</ul>
     {pendientesLocales.length > 0 && <section aria-label="Vacunaciones pendientes">
       <h5>Vacunaciones pendientes</h5>
@@ -123,7 +124,7 @@ export function VacunacionesPanel({ usuarioId, ganaderiaId, animalId, accessToke
       <ul>{pendientesLocales.map(item => {
         const datos = item.payload as SolicitudVacunacion
         return <li key={item.operationId}>
-          <strong>{datos.nombreVacuna}</strong> · {datos.fechaAplicacion}
+          <strong>{datos.nombreVacuna}</strong> · <time dateTime={datos.fechaAplicacion}>{fechaVisible(datos.fechaAplicacion)}</time>
           <small>{estadoVacunacionLocal(item)}</small>
         </li>
       })}</ul>

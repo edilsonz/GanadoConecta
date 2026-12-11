@@ -1,6 +1,13 @@
 package pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import pe.ganadoconecta.modulos.ganado.aplicacion.FiltroAnimales;
+import pe.ganadoconecta.modulos.ganado.aplicacion.PaginaAnimales.DatosListado;
+import pe.ganadoconecta.modulos.ganado.dominio.Categoria;
+import pe.ganadoconecta.modulos.ganado.dominio.Sexo;
+import pe.ganadoconecta.modulos.ganado.dominio.EstadoAnimal;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,7 +41,8 @@ import pe.ganadoconecta.modulos.identidad.adaptadores.entrada.http.IdentidadAute
 @RequestMapping("/api/v1/ganaderias/{ganaderiaId}/animales")
 @Profile("postgres")
 public class ConsultasAnimalesControlador {
-    private static final Set<String> PARAMETROS_LISTADO = Set.of("limit", "cursor");
+    private static final Set<String> PARAMETROS_LISTADO = Set.of("limit", "cursor",
+            "buscar", "nombre", "arete", "raza", "categoria", "sexo", "estado");
 
     private final ListarAnimales listar;
     private final ConsultarFichaAnimal consultarFicha;
@@ -50,16 +58,22 @@ public class ConsultasAnimalesControlador {
             @PathVariable UUID ganaderiaId,
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Categoria categoria,
+            @RequestParam(required = false) Sexo sexo,
+            @RequestParam(required = false) EstadoAnimal estado,
             @RequestParam MultiValueMap<String, String> parametros,
             @AuthenticationPrincipal IdentidadAutenticada identidad) {
         validarParametros(parametros, PARAMETROS_LISTADO);
         PaginaAnimales pagina = listar.ejecutar(
                 identidad.usuarioId(), new GanaderiaId(ganaderiaId), limit,
-                CursorHttp.decodificar(cursor));
+                CursorHttp.decodificar(cursor), new FiltroAnimales(parametros.getFirst("buscar"),
+                        parametros.getFirst("nombre"), parametros.getFirst("arete"),
+                        parametros.getFirst("raza"), categoria, sexo, estado));
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new PaginaAnimalesRespuesta(
-                        pagina.items().stream().map(AnimalRespuesta::desde).toList(),
+                        pagina.items().stream().map(animal -> AnimalRespuesta.desde(animal,
+                                pagina.datosListado().get(animal.id().valor()))).toList(),
                         CursorHttp.codificar(pagina.siguienteCursor()),
                         pagina.consultadoEn()));
     }
@@ -76,7 +90,7 @@ public class ConsultasAnimalesControlador {
                 new AnimalId(animalId));
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(AnimalRespuesta.desde(animal));
+                .body(AnimalRespuesta.desde(animal, null));
     }
 
     private static void validarParametros(MultiValueMap<String, String> parametros,
@@ -109,8 +123,10 @@ public class ConsultasAnimalesControlador {
             String observaciones,
             String estado,
             long version,
-            Instant creadoEn) {
-        private static AnimalRespuesta desde(Animal animal) {
+            Instant creadoEn,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID fotoPrincipalId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal ultimoPeso) {
+        private static AnimalRespuesta desde(Animal animal, DatosListado listado) {
             return new AnimalRespuesta(
                     animal.id().valor(), animal.ganaderiaId().valor(),
                     animal.datos().sexo().name(), animal.datos().nombre(),
@@ -123,7 +139,8 @@ public class ConsultasAnimalesControlador {
                     animal.datos().categoria() == null
                             ? null : animal.datos().categoria().name(),
                     animal.datos().observaciones(), animal.estado().name(),
-                    animal.version(), animal.creadoEn());
+                    animal.version(), animal.creadoEn(),
+                    listado == null ? null : listado.fotoPrincipalId(), listado == null ? null : listado.ultimoPeso());
         }
     }
 

@@ -15,7 +15,7 @@ it('consulta el último peso, gráfico y diferencia para un lector', async () =>
   })
   render(<PesosPanel {...props} puedeEscribir={false} />)
   expect(await screen.findByRole('img', { name: /Evolución del peso/ })).toBeTruthy()
-  expect(screen.getByText('Variación frente al 2026-01-01: 7 kg')).toBeTruthy()
+  expect(screen.getByText('Variación frente al 1 ene. 2026: 7 kg')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Guardar peso' })).toBeNull()
 })
 

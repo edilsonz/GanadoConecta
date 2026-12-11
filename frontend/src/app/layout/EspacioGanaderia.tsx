@@ -50,6 +50,8 @@ type Props = {
   ganaderias: Ganaderia[]
   sesion: SesionActiva
   conectado: boolean
+  animalRuta?: string
+  oculto?: boolean
   onSeleccionar: (id: string) => void
   onSesionInvalida: () => void
   asignarCuenta?: (elemento: HTMLDivElement | null) => void
@@ -59,7 +61,7 @@ type Props = {
 }
 
 export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onSeleccionar, onSesionInvalida,
-  asignarCuenta, puedeAdministrar, gestionAbierta, onGestion }: Props) {
+  asignarCuenta, puedeAdministrar, gestionAbierta, onGestion, animalRuta, oculto }: Props) {
   const [vista, setVista] = useState<VistaGanaderia>('inicio')
   const [familiaVisitada, setFamiliaVisitada] = useState(false)
   const [rolEnLinea, setRolEnLinea] = useState<RolGanaderia | null>(null)
@@ -81,7 +83,8 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
   const puedeEscribir = rolEnLinea === 'PROPIETARIO' || rolEnLinea === 'EDITOR'
   const disponibles = (Object.keys(vistas) as VistaGanaderia[]).filter(id =>
     propietario || (id !== 'familia' && id !== 'anuncios'))
-  const vistaActual = disponibles.includes(vista) ? vista : 'inicio'
+  const vistaActual = animalRuta ? 'ganado' : disponibles.includes(vista) ? vista : 'inicio'
+  useEffect(() => { if (animalRuta) setVista('ganado') }, [animalRuta])
   const vistaPropia = vistaActual === 'reportes' || vistaActual === 'analisis'
   const gruposVisibles = grupos.map(grupo => ({
     nombre: grupo.nombre,
@@ -89,6 +92,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
   })).filter(grupo => grupo.secciones.length)
 
   function navegar(destino: VistaGanaderia, objetivo?: DestinoGanaderia) {
+    if (animalRuta) window.location.hash = 'mis-ganaderias'
     if (destino === 'familia') setFamiliaVisitada(true)
     setAccion(objetivo ? { ...objetivo, turno: ++turno.current } : undefined)
     setVista(destino)
@@ -129,7 +133,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
   }, [])
 
   return (
-    <div className="farm-selected-workspace producer-layout" data-plegado={plegado} data-menu-abierto={movilAbierto}>
+    <div className="farm-selected-workspace producer-layout" hidden={oculto} data-plegado={plegado} data-menu-abierto={movilAbierto}>
       {movilAbierto && <button className="gc-overlay" type="button" onClick={ocultarMenu} aria-label="Cerrar menú" tabIndex={-1}/>}
       <aside className="producer-sidebar" id="menu-ganaderia" role={movilAbierto ? 'dialog' : undefined}
         aria-modal={movilAbierto || undefined} aria-label="Navegación del productor" ref={panelMenu}>
@@ -190,7 +194,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
           <div hidden={vistaActual === 'inicio' || vistaActual === 'familia' || vistaPropia}>
             <AnimalesPanel ganaderia={ganaderia} sesion={sesion} vista={vistaPropia ? 'inicio' : vistaActual}
               onSesionInvalida={onSesionInvalida} onRolEnLineaChange={actualizarAcceso}
-              onPendientesChange={setPendientes} accion={accion} />
+              onPendientesChange={setPendientes} accion={accion} animalRuta={animalRuta} usarRutaPrivada />
           </div>
           {vistaActual === 'reportes' && (conectado
             ? <ReportesPanel key={ganaderia.id} ganaderiaId={ganaderia.id}

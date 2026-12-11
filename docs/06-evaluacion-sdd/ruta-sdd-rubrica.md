@@ -128,3 +128,9 @@ La revisión del ZIP pertenece a la línea base. Para el avance posterior consul
 la [rúbrica vigente](../RUBRICA-DE-EVALUACION.md), las
 [fuentes editables y vistas gráficas](../02-arquitectura-software/diagramas/README.md)
 y la [evidencia de navegador](../../tests/e2e/README.md).
+
+### Etapa 4 de consolidación de la versión final
+
+La [SPEC-14](../../specs/SPEC-14-gestion-ganadera-avanzada/spec.md) reúne ficha, edición, fotografías privadas, QR y parentescos. La edición de registros confirmados y las fotografías requieren conexión. La ampliación del trabajo sin conexión corresponde a la Etapa 6.
+
+La revisión de cierre se registra en las [tareas de SPEC-14](../../specs/SPEC-14-gestion-ganadera-avanzada/tasks.md). La siguiente etapa queda fuera de este cierre.
