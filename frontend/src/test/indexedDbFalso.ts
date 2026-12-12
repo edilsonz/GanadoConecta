@@ -59,20 +59,23 @@ class TransaccionFalsa {
   private pendientes = 0
   private finalizada = false
   private finalizacionProgramada = false
-  private readonly trabajo: EstadoAlmacen
+  private readonly trabajo: Map<string, EstadoAlmacen>
 
   constructor(
-    private readonly original: EstadoAlmacen,
+    private readonly original: Map<string, EstadoAlmacen>,
     mode: IDBTransactionMode,
     private readonly controlador: FabricaIndexedDbFalsa,
   ) {
     this.mode = mode
-    this.trabajo = mode === 'readonly' ? original : copiarAlmacen(original)
+    this.trabajo = mode === 'readonly' ? original
+      : new Map(Array.from(original, ([nombre, almacen]) => [nombre, copiarAlmacen(almacen)]))
     this.programarFinalizacion()
   }
 
-  objectStore(): IDBObjectStore {
-    return new AlmacenFalso(this.trabajo, this) as unknown as IDBObjectStore
+  objectStore(nombre: string): IDBObjectStore {
+    const almacen = this.trabajo.get(nombre)
+    if (!almacen) throw new DOMException('Almacén inexistente', 'NotFoundError')
+    return new AlmacenFalso(almacen, this) as unknown as IDBObjectStore
   }
 
   abort(): void {
@@ -113,8 +116,11 @@ class TransaccionFalsa {
       if (this.finalizada || this.pendientes > 0) return
       this.finalizada = true
       if (this.mode !== 'readonly') {
-        this.original.registros = this.trabajo.registros
-        this.original.indices = this.trabajo.indices
+        for (const [nombre, destino] of this.original) {
+          const copia = this.trabajo.get(nombre)!
+          destino.registros = copia.registros
+          destino.indices = copia.indices
+        }
       }
       this.oncomplete?.(new Event('complete'))
     })
@@ -155,6 +161,10 @@ class IndiceFalso {
 }
 
 class AlmacenFalso {
+  getAll(): IDBRequest<unknown[]> {
+    return this.transaccion!.crearSolicitud(() => Array.from(this.estado.registros.values()))
+  }
+
   constructor(
     private readonly estado: EstadoAlmacen,
     private readonly transaccion?: TransaccionFalsa,
@@ -181,6 +191,13 @@ class AlmacenFalso {
     return this.exigirTransaccion().crearSolicitud(
       () => this.estado.registros.get(String(clave)),
     )
+  }
+
+  delete(clave: IDBValidKey): IDBRequest<undefined> {
+    return this.exigirTransaccion().crearSolicitud(() => {
+      this.estado.registros.delete(String(clave))
+      return undefined
+    }, true)
   }
 
   add(valor: unknown): IDBRequest<IDBValidKey> {
@@ -244,11 +261,15 @@ class BaseFalsa {
     return new AlmacenFalso(estado) as unknown as IDBObjectStore
   }
 
-  transaction(nombre: string, modo?: IDBTransactionMode): IDBTransaction {
-    const almacen = this.estado.almacenes.get(nombre)
-    if (!almacen) throw new DOMException('Almacén inexistente', 'NotFoundError')
+  transaction(nombre: string | string[], modo?: IDBTransactionMode): IDBTransaction {
+    const seleccion = new Map<string, EstadoAlmacen>()
+    for (const clave of typeof nombre === 'string' ? [nombre] : nombre) {
+      const almacen = this.estado.almacenes.get(clave)
+      if (!almacen) throw new DOMException('Almacén inexistente', 'NotFoundError')
+      seleccion.set(clave, almacen)
+    }
     return new TransaccionFalsa(
-      almacen,
+      seleccion,
       modo ?? 'readonly',
       this.controlador,
     ) as unknown as IDBTransaction

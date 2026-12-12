@@ -1,7 +1,7 @@
 package pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http;
 
 import java.util.List;
-import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
@@ -27,18 +27,29 @@ public class PesosControlador {
                 .body(new Historial(historial, historial.isEmpty() ? null : historial.getLast()));
     }
 
-    @PostMapping ResponseEntity<Map<String, Object>> registrar(@PathVariable UUID ganaderia,
+    @PostMapping ResponseEntity<Recibo> registrar(@PathVariable UUID ganaderia,
             @PathVariable UUID animal, @AuthenticationPrincipal IdentidadAutenticada cuenta,
             @RequestBody ControlPeso.Medicion medicion) {
         var resultado = pesos.registrar(ganaderia, animal, cuenta.usuarioId(), cuenta.sesionId(), medicion);
-        int estado = switch (resultado) {
+        int estado = switch (resultado.resultado()) {
             case APLICADO -> 201;
             case REPROCESADO -> 200;
             case CONFLICTO -> 409;
         };
         return ResponseEntity.status(estado).cacheControl(CacheControl.noStore())
-                .body(Map.of("id", medicion.id(), "resultado", resultado.name()));
+                .body(new Recibo(medicion.id(), resultado.resultado().name(), resultado.confirmadoEn()));
     }
+
+    @PostMapping("/recibo")
+    ResponseEntity<Recibo> consultarRecibo(@PathVariable UUID ganaderia, @PathVariable UUID animal,
+            @AuthenticationPrincipal IdentidadAutenticada cuenta, @RequestBody ControlPeso.Medicion medicion) {
+        var confirmado = pesos.consultarRecibo(ganaderia, animal, cuenta.usuarioId(), cuenta.sesionId(), medicion);
+        return confirmado.map(fecha -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                        .body(new Recibo(medicion.id(), "REPROCESADO", fecha)))
+                .orElseGet(() -> ResponseEntity.status(404).cacheControl(CacheControl.noStore()).build());
+    }
+
+    record Recibo(UUID id, String resultado, Instant confirmadoEn) {}
 
     @ExceptionHandler(ControlPeso.DatoInvalido.class)
     ResponseEntity<Void> invalido() { return ResponseEntity.unprocessableEntity().build(); }

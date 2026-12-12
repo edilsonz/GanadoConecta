@@ -15,7 +15,7 @@ import {
 import { bloquearContextosOfflineUsuario } from '../../offline/registroAnimalesOffline'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 
-const MARCA_CIERRE_PENDIENTE = 'ganadoconecta:salida-remota-pendiente'
+export const MARCA_CIERRE_PENDIENTE = 'ganadoconecta:salida-remota-pendiente'
 
 const mensajesError = {
   credenciales: 'El correo o la contraseña no son válidos.',
@@ -26,6 +26,14 @@ const mensajesError = {
   servicio: 'El acceso no está disponible en este momento. Inténtalo más tarde.',
   'correo-pendiente': 'Verifica tu correo antes de acceder.',
 } as const
+
+export function bloqueoTrasSalidaOffline(): boolean {
+  try {
+    return localStorage.getItem(MARCA_CIERRE_PENDIENTE) === '1'
+  } catch {
+    return true
+  }
+}
 
 function leerCierrePendiente() {
   try {
@@ -64,6 +72,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
   const [mensajeError, setMensajeError] = useState<string | null>(null)
   const [errorCorreo, setErrorCorreo] = useState<string | null>(null)
   const envioEnCurso = useRef(false)
+  const generacionSesion = useRef(0)
   useProteccionActualizacionPwa(
     'formulario-inicio-sesion',
     'FORMULARIO',
@@ -72,6 +81,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
 
   useEffect(() => {
     let activo = true
+    const generacion = generacionSesion.current
     async function restaurar() {
       if (leerCierrePendiente()) {
         try {
@@ -87,9 +97,9 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
 
       try {
         const restaurada = await renovarSesionControlada()
-        if (activo) onSesionChange(restaurada)
+        if (activo && generacionSesion.current === generacion) onSesionChange(restaurada)
       } catch (error) {
-        if (activo && error instanceof ErrorSesion && error.tipo !== 'sesion') {
+        if (activo && generacionSesion.current === generacion && error instanceof ErrorSesion && error.tipo !== 'sesion') {
           setMensajeError('No pudimos restaurar la sesión. Puedes iniciar sesión nuevamente.')
         }
       } finally {
@@ -102,6 +112,8 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
 
   useEffect(() => {
     if (!sesion) return
+    let activo = true
+    const generacion = generacionSesion.current
     const demora = Math.min(
       2_147_000_000,
       Math.max(0, Date.parse(sesion.expiresAt) - Date.now() - 60_000),
@@ -109,19 +121,29 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
     const temporizador = window.setTimeout(async () => {
       try {
         const renovada = await renovarSesionControlada()
+        if (!activo || generacionSesion.current !== generacion) return
+        if (renovada.usuarioId !== sesion.usuarioId) throw new ErrorSesion('sesion')
         onSesionChange({ ...renovada, correo: sesion.correo })
       } catch {
+        if (!activo || generacionSesion.current !== generacion) return
         onSesionChange(null)
         try {
           await bloquearContextosOfflineUsuario(sesion.usuarioId)
-          setMensajeError('No pudimos renovar la sesión de forma segura. Vuelve a iniciar sesión.')
+          if (generacionSesion.current === generacion) {
+            setMensajeError('No pudimos renovar la sesión de forma segura. Vuelve a iniciar sesión.')
+          }
         } catch {
-          setMensajeError('La sesión terminó y no pudimos actualizar el almacenamiento offline. Recupera la conexión e inicia sesión antes de continuar.')
+          if (generacionSesion.current === generacion) {
+            setMensajeError('La sesión terminó y no pudimos actualizar el almacenamiento offline. Recupera la conexión e inicia sesión antes de continuar.')
+          }
         }
       }
     }, demora)
-    return () => window.clearTimeout(temporizador)
-  }, [sesion?.correo, sesion?.expiresAt, onSesionChange])
+    return () => {
+      activo = false
+      window.clearTimeout(temporizador)
+    }
+  }, [sesion, onSesionChange])
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -141,6 +163,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
     }
 
     envioEnCurso.current = true
+    generacionSesion.current += 1
     setEnviando(true)
     setErrorCorreo(null)
     setMensajeError(null)
@@ -161,6 +184,7 @@ export function AccesoCuenta({ sesion, onSesionChange, puedeRegistrarse = true, 
   async function cerrar() {
     if (envioEnCurso.current) return
     envioEnCurso.current = true
+    generacionSesion.current += 1
     const usuarioId = sesion?.usuarioId
     guardarCierrePendiente(true)
     onSesionChange(null)

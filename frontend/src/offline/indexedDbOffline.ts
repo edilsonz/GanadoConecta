@@ -1,11 +1,13 @@
 export const NOMBRE_BASE_OFFLINE = 'ganadoconecta-offline'
-export const VERSION_BASE_OFFLINE = 3
+export const VERSION_BASE_OFFLINE = 5
 
 export const ALMACEN_OPERACIONES = 'operacionesPendientes'
 export const INDICE_OPERACIONES_CONTEXTO = 'porContexto'
 export const INDICE_OPERACION = 'porOperacion'
 export const INDICE_ANIMAL_PENDIENTE = 'porAnimalPendiente'
 
+export const ALMACEN_LLAVES_COLA = 'llavesColaOffline'
+export const ALMACEN_FICHAS_PREPARADAS = 'fichasPreparadas'
 export const ALMACEN_CONTEXTOS = 'contextosOffline'
 export const INDICE_CONTEXTOS_USUARIO = 'porUsuario'
 
@@ -31,6 +33,12 @@ export function abrirBaseOffline(
         operaciones.createIndex(INDICE_ANIMAL_PENDIENTE, 'animalClave', {
           unique: true,
         })
+      }
+      if (!db.objectStoreNames.contains(ALMACEN_LLAVES_COLA)) {
+        db.createObjectStore(ALMACEN_LLAVES_COLA, { keyPath: 'clave' })
+      }
+      if (!db.objectStoreNames.contains(ALMACEN_FICHAS_PREPARADAS)) {
+        db.createObjectStore(ALMACEN_FICHAS_PREPARADAS, { keyPath: 'clave' })
       }
       if (!db.objectStoreNames.contains(ALMACEN_CONTEXTOS)) {
         const contextos = db.createObjectStore(ALMACEN_CONTEXTOS, {

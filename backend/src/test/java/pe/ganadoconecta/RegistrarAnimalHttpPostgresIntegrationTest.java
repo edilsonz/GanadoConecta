@@ -61,6 +61,12 @@ class RegistrarAnimalHttpPostgresIntegrationTest extends SoporteJwtPostgres {
                       AND u.email_normalizado LIKE ?
                     """, PREFIJO + "%@ganadoconecta.invalid");
             jdbc.update("""
+                    DELETE FROM ganado.medicion_peso p
+                    USING identidad.usuario u
+                    WHERE p.actor_id = u.id
+                      AND u.email_normalizado LIKE ?
+                    """, PREFIJO + "%@ganadoconecta.invalid");
+            jdbc.update("""
                     DELETE FROM ganado.animal a
                     USING identidad.usuario u
                     WHERE a.creado_por = u.id
@@ -130,6 +136,66 @@ class RegistrarAnimalHttpPostgresIntegrationTest extends SoporteJwtPostgres {
         assertThat(segundo.get("confirmadoEn").asText())
                 .isEqualTo(primero.get("confirmadoEn").asText());
         assertThat(cantidadAnimales(ganaderiaId)).isOne();
+    }
+
+    @Test
+    void consultaDeReciboEsExactaPorActorYAmbitoYSinEscrituras() throws Exception {
+        Cuenta propietario = crearCuenta("recibo-propietario");
+        Cuenta editor = crearCuenta("recibo-editor");
+        UUID ganaderia = crearGanaderia(propietario);
+        UUID otra = crearGanaderia(propietario);
+        crearMembresia(ganaderia, editor.usuarioId(), "EDITOR");
+        Map<String, Object> original = cuerpo(UUID.randomUUID(), UUID.randomUUID());
+        String ruta = "/api/v1/ganaderias/" + ganaderia + "/animales/recibo";
+
+        consultarRecibo(ruta, editor.jwt(), original).andExpect(status().isNotFound());
+        assertThat(cantidadAnimales(ganaderia)).isZero();
+        MvcResult aplicado = registrar(editor.jwt(), ganaderia, original, true, ORIGEN)
+                .andExpect(status().isCreated()).andReturn();
+        consultarRecibo(ruta, editor.jwt(), original).andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.resultado").value("REPROCESADO"))
+                .andExpect(jsonPath("$.confirmadoEn").value(json(aplicado).get("confirmadoEn").asText()));
+        Map<String, Object> modificado = new LinkedHashMap<>(original);
+        modificado.put("nombre", "Otra carga");
+        consultarRecibo(ruta, editor.jwt(), modificado).andExpect(status().isNotFound());
+        consultarRecibo(ruta, propietario.jwt(), original).andExpect(status().isNotFound());
+        consultarRecibo("/api/v1/ganaderias/" + otra + "/animales/recibo", propietario.jwt(), original)
+                .andExpect(status().isNotFound());
+        revocar(ganaderia, editor.usuarioId());
+        consultarRecibo(ruta, editor.jwt(), original).andExpect(status().isForbidden());
+        assertThat(cantidadAnimales(ganaderia)).isOne();
+        assertThat(cantidadAnimales(otra)).isZero();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions consultarRecibo(
+            String ruta, String jwt, Map<String, Object> solicitud) throws Exception {
+        return mvc.perform(post(ruta).with(csrf().asHeader()).header(HttpHeaders.ORIGIN, ORIGEN)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(solicitud)));
+    }
+
+    @Test
+    void pesajeUsaReciboExactoYNoDuplicaUnaRespuestaPerdida() throws Exception {
+        Cuenta cuenta = crearCuenta("peso-offline");
+        UUID ganaderia = crearGanaderia(cuenta);
+        UUID animal = UUID.randomUUID();
+        registrar(cuenta.jwt(), ganaderia, cuerpo(animal, UUID.randomUUID()), true, ORIGEN)
+                .andExpect(status().isCreated());
+        UUID id = UUID.randomUUID();
+        String ruta = "/api/v1/ganaderias/" + ganaderia + "/animales/" + animal + "/pesos";
+        Map<String, Object> dato = Map.of("id", id, "kilos", 382.125, "fecha", "2026-01-02", "observaciones", "Dato sintético");
+        consultarRecibo(ruta + "/recibo", cuenta.jwt(), dato).andExpect(status().isNotFound());
+        var aplicado = consultarRecibo(ruta, cuenta.jwt(), dato).andExpect(status().isCreated()).andReturn();
+        consultarRecibo(ruta + "/recibo", cuenta.jwt(), dato).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.confirmadoEn").value(json(aplicado).get("confirmadoEn").asText()));
+        consultarRecibo(ruta, cuenta.jwt(), dato).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultado").value("REPROCESADO"));
+        Map<String, Object> alterado = new LinkedHashMap<>(dato);
+        alterado.put("kilos", 381);
+        consultarRecibo(ruta + "/recibo", cuenta.jwt(), alterado).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ganado.medicion_peso WHERE id = ?", Integer.class, id)).isOne();
     }
 
     @Test

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ErrorSolicitudPrivada } from '../../shared/api/solicitudPrivada'
 import { listarAnimales, type Animal } from '../ganado/animalesApi'
@@ -23,14 +23,12 @@ beforeEach(() => {
   vi.mocked(listarAnimales).mockResolvedValue(pagina)
 })
 
-it('identifica ausencia de datos y muestra el asistente de solo consulta', async () => {
+it('identifica ausencia de datos sin depender del asistente', async () => {
   render(<AnalisisPanel {...props} />)
   expect(await screen.findByText('No hay eventos sanitarios en el período.')).toBeVisible()
   expect(screen.getByText('No hay eventos reproductivos en el período.')).toBeVisible()
-  expect(await screen.findByText('No hay actividades de hoy o vencidas por atender.')).toBeVisible()
-  const asistente = screen.getByRole('region', { name: 'Asistente conversacional' })
-  expect(within(asistente).getByText(/no reemplaza la valoración veterinaria/)).toBeVisible()
-  expect(within(asistente).getByRole('textbox', { name: 'Pregunta' })).toBeVisible()
+  expect(await screen.findByText('No hay actividades por atender en tu ventana de avisos.')).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Asistente ganadero' })).not.toBeInTheDocument()
 })
 
 it('pagina animales y muestra el resultado confirmado del intervalo seleccionado', async () => {
@@ -64,7 +62,7 @@ it('distingue fallo recuperable de vacío y retira avisos si se revoca el acceso
     .mockRejectedValueOnce(new ErrorSolicitudPrivada(403))
   const { container } = render(<AnalisisPanel {...props} />)
   expect(await screen.findByText('No se pudo consultar las alertas.')).toBeVisible()
-  expect(screen.queryByText('No hay actividades de hoy o vencidas por atender.')).toBeNull()
+  expect(screen.queryByText('No hay actividades por atender en tu ventana de avisos.')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar alertas' }))
   expect(await screen.findByText('Vencida · Campaña de vacunación')).toBeVisible()
   expect(screen.getByText(/<b>Seguimiento sintético<\/b>/)).toBeVisible()

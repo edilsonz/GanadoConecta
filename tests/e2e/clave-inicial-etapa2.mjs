@@ -6,7 +6,9 @@ import { setTimeout as esperar } from 'node:timers/promises'
 import { abrirChrome, campo, esperarElemento, hasta, pulsar } from './chrome.mjs'
 
 const origen = 'https://127.0.0.1:15186'
-const mailpit = 'http://127.0.0.1:18025'
+const puertoMailpit = Number(process.env.ETAPA_MAILPIT_HTTP_PORT ?? '18025')
+assert.ok(Number.isInteger(puertoMailpit) && puertoMailpit > 0 && puertoMailpit <= 65535)
+const mailpit = 'http://127.0.0.1:' + puertoMailpit
 const puerto = Number(process.argv[2])
 assert.ok(Number.isInteger(puerto) && puerto > 0 && puerto <= 65535 && puerto !== 18091)
 const entrada = []

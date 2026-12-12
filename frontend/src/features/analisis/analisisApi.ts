@@ -8,14 +8,19 @@ export type Analisis = Pick<ReporteGanadero, 'sanidad' | 'reproduccion'> & {
 export type Alertas = {
   fechaCorte: string
   avisos: { actividadId: string; tipo: TipoActividad; descripcion: string;
-    fechaPrevista: string; estado: 'PENDIENTE' | 'VENCIDA' }[]
+    fechaPrevista: string; estado: 'PENDIENTE' | 'VENCIDA' | 'PROXIMA' }[]
 }
 
-export type TemaAsistente = 'PESO' | 'SANIDAD' | 'REPRODUCCION' | 'AGENDA'
+export type TemaAsistente = 'PESO' | 'SANIDAD' | 'REPRODUCCION' | 'AGENDA' | 'INVENTARIO'
+export type SeguimientoAsistente = 'PESAJE_CONFIRMADO'
+type MedicionAsistente = { fecha: string; kilos: number }
 export type RespuestaAsistente = {
   estado: 'RESPUESTA' | 'INSUFICIENTE'
   texto: string
+  seguimiento?: SeguimientoAsistente | null
+  origen?: 'MODELO_LOCAL' | 'REGISTROS' | null
   fuentes: { registroId: string; tipo: string; fecha: string }[]
+  pesaje?: { ultimo: MedicionAsistente; anterior?: MedicionAsistente | null; variacionKilos?: number | null } | null
 }
 
 const ruta = (ganaderiaId: string) => `/api/v1/ganaderias/${encodeURIComponent(ganaderiaId)}`
@@ -31,8 +36,9 @@ export function consultarAlertas(ganaderiaId: string, token: string) {
 }
 
 export function preguntarAsistente(ganaderiaId: string, token: string, pregunta: string, tema: TemaAsistente,
-  { desde, hasta, animalId }: FiltrosReporte) {
+  { desde, hasta, animalId }: FiltrosReporte, opciones?: { signal: AbortSignal; seguimiento?: SeguimientoAsistente }) {
   return solicitudPrivada<RespuestaAsistente>(`${ruta(ganaderiaId)}/asistente`, token, 'POST', {
-    pregunta, tema, desde, hasta, ...(animalId ? { animalId } : {}),
-  })
+    pregunta, tema, desde, hasta, ...(animalId && tema !== 'INVENTARIO' ? { animalId } : {}),
+    ...(opciones?.seguimiento ? { seguimiento: opciones.seguimiento } : {}),
+  }, opciones?.signal)
 }

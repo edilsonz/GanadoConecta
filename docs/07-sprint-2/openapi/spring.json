@@ -1694,10 +1694,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.PesosControlador.Recibo"
                 }
               }
             }
@@ -1707,10 +1704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.PesosControlador.Recibo"
                 }
               }
             }
@@ -1739,13 +1733,112 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.PesosControlador.Recibo"
                 }
               }
             }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderia}/animales/{animal}/pesos/recibo": {
+      "post": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Comprobar recibo exacto de pesaje",
+        "description": "Consulta sin escritura. Valida actor, ganadería, animal, UUID de medición, fecha, peso y observaciones. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "PesosControlador_consultarRecibo",
+        "parameters": [
+          {
+            "name": "ganaderia",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animal",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.aplicacion.ControlPeso.Medicion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.PesosControlador.Recibo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado."
           },
           "413": {
             "description": "El cuerpo supera el tamaño aceptado."
@@ -1771,7 +1864,7 @@
           "Análisis, alertas y asistente"
         ],
         "summary": "Consultar asistente",
-        "description": "Preguntas sobre registros autorizados. Tamaño máximo del cuerpo 4096 bytes. Devuelve respuesta con fuentes o información insuficiente. Membresía activa de propietario, editor o lector de la ganadería.",
+        "description": "Preguntas sobre registros autorizados, con seguimiento acotado de pesajes y ámbito explícito. El inventario actual usa registros deterministas sin selección de animal. Cuerpo máximo de 4096 bytes. Devuelve respuesta con fuentes o información insuficiente. Membresía activa de propietario, editor o lector de la ganadería.",
         "operationId": "AsistenteControlador_consultar",
         "parameters": [
           {
@@ -1807,10 +1900,10 @@
             "application/json": {
               "schema": {
                 "required": [
-                  "desde",
-                  "hasta",
                   "pregunta",
-                  "tema"
+                  "tema",
+                  "desde",
+                  "hasta"
                 ],
                 "type": "object",
                 "properties": {
@@ -1825,7 +1918,8 @@
                       "PESO",
                       "SANIDAD",
                       "REPRODUCCION",
-                      "AGENDA"
+                      "AGENDA",
+                      "INVENTARIO"
                     ]
                   },
                   "desde": {
@@ -1839,6 +1933,13 @@
                   "animalId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "seguimiento": {
+                    "type": "string",
+                    "description": "Intención de un pesaje confirmado en el mismo ámbito. La evidencia se vuelve a consultar.",
+                    "enum": [
+                      "PESAJE_CONFIRMADO"
+                    ]
                   }
                 }
               }
@@ -2170,6 +2271,204 @@
           },
           "409": {
             "description": "Conflicto de estado, unicidad, versión o idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/recibo": {
+      "post": {
+        "tags": [
+          "Animales y peso"
+        ],
+        "summary": "Comprobar recibo exacto del alta",
+        "description": "Consulta sin escritura. Solo devuelve el comprobante para el mismo actor, ganadería, operación y contenido; 404 si no hay coincidencia exacta. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "AnimalesControlador_consultarRecibo",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.AnimalesControlador.RegistroAnimalSolicitud"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.AnimalesControlador.RegistroAnimalRespuesta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3053,6 +3352,186 @@
         ]
       }
     },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/vacunaciones/recibo": {
+      "post": {
+        "tags": [
+          "Sanidad y calendario"
+        ],
+        "summary": "Comprobar recibo de vacunación",
+        "description": "Comprueba la coincidencia de actor, ganadería, animal, operación y contenido. No registra eventos. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "VacunacionesControlador_consultarRecibo",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.VacunacionesControlador.RegistroSolicitud"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.VacunacionesControlador.ResultadoRespuesta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
     "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/eventos-sanitarios": {
       "get": {
         "tags": [
@@ -3357,6 +3836,186 @@
           },
           "409": {
             "description": "Conflicto de estado, unicidad, versión o idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/animales/{animalId}/eventos-sanitarios/recibo": {
+      "post": {
+        "tags": [
+          "Sanidad y calendario"
+        ],
+        "summary": "Comprobar recibo de evento sanitario",
+        "description": "Comprueba la coincidencia de actor, ganadería, animal, operación y contenido. No registra eventos. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "HistorialSanitarioControlador_consultarRecibo",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.HistorialSanitarioControlador.RegistroSolicitud"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.HistorialSanitarioControlador.ResultadoRespuesta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5983,7 +6642,7 @@
           "Análisis, alertas y asistente"
         ],
         "summary": "Consultar alertas de calendario",
-        "description": "Actividades vigentes para hoy o vencidas. Se calculan respecto de America/Lima. Membresía activa de propietario, editor o lector de la ganadería.",
+        "description": "Actividades de hoy, vencidas y próximas según la anticipación personal. Se calculan respecto de America/Lima. Membresía activa de propietario, editor o lector de la ganadería.",
         "operationId": "AnalisisControlador_alertas",
         "parameters": [
           {
@@ -9940,6 +10599,32 @@
           }
         }
       },
+      "pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Medicion": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "kilos": {
+            "type": "number"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Pesaje": {
+        "type": "object",
+        "properties": {
+          "ultimo": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Medicion"
+          },
+          "anterior": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Medicion"
+          },
+          "variacionKilos": {
+            "type": "number"
+          }
+        }
+      },
       "pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Respuesta": {
         "type": "object",
         "properties": {
@@ -9958,6 +10643,18 @@
             "items": {
               "$ref": "#/components/schemas/pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Fuente"
             }
+          },
+          "seguimiento": {
+            "type": "string",
+            "enum": [
+              "PESAJE_CONFIRMADO"
+            ]
+          },
+          "origen": {
+            "type": "string"
+          },
+          "pesaje": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Pesaje"
           }
         }
       },
@@ -11798,6 +12495,22 @@
         "properties": {
           "contrasenaActual": {
             "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.ganado.adaptadores.entrada.http.PesosControlador.Recibo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resultado": {
+            "type": "string"
+          },
+          "confirmadoEn": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

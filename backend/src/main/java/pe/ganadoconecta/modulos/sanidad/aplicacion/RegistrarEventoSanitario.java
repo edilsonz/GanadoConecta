@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import pe.ganadoconecta.modulos.ganado.aplicacion.UnidadDeTrabajo;
 import pe.ganadoconecta.modulos.identidad.aplicacion.AutorizarAccesoGanaderiaTransaccional;
@@ -33,6 +34,16 @@ public final class RegistrarEventoSanitario {
 
     public ResultadoEventoSanitario ejecutar(SolicitudEventoSanitario s,
             UUID actor, UUID sesion) {
+        return procesar(s, actor, sesion, false).orElseThrow();
+    }
+
+    public Optional<ResultadoEventoSanitario> consultarRecibo(SolicitudEventoSanitario s,
+            UUID actor, UUID sesion) {
+        return procesar(s, actor, sesion, true);
+    }
+
+    private Optional<ResultadoEventoSanitario> procesar(SolicitudEventoSanitario s,
+            UUID actor, UUID sesion, boolean soloRecibo) {
         Objects.requireNonNull(s);
         if (s.operationId() == null || s.operationId().version() != 4)
             throw new DatoSanitarioInvalidoException("operationId");
@@ -48,7 +59,8 @@ public final class RegistrarEventoSanitario {
         return unidad.ejecutar(() -> {
             autorizador.autorizar(actor, sesion, s.ganaderiaId(),
                     PermisoGanaderia.ESCRIBIR, ahora);
-            return repositorio.registrar(evento, s.operationId(), huella, s.schemaVersion());
+            if (soloRecibo) return Optional.ofNullable(repositorio.consultarRecibo(evento, s.operationId(), huella));
+            return Optional.of(repositorio.registrar(evento, s.operationId(), huella, s.schemaVersion()));
         });
     }
 

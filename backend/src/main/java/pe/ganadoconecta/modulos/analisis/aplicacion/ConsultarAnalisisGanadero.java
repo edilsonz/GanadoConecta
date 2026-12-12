@@ -39,10 +39,11 @@ public final class ConsultarAnalisisGanadero {
         return new Analisis(periodo, reporte.sanidad(), reporte.reproduccion(), ultimas);
     }
 
-    public Alertas alertas(UUID actor, UUID ganaderia) {
+    public Alertas alertas(UUID actor, UUID ganaderia, int anticipacion) {
         LocalDate hoy = LocalDate.now(relojLima);
+        LocalDate hasta = hoy.plusDays(anticipacion);
         var avisos = agenda.ejecutar(actor, ganaderia, null, null, EstadoActividadSanitaria.PENDIENTE).stream()
-                .filter(actividad -> !actividad.fechaPrevista().isAfter(hoy))
+                .filter(actividad -> !actividad.fechaPrevista().isAfter(hasta))
                 .map(actividad -> new Aviso(actividad.id(), actividad.tipo(), actividad.descripcion(),
                         actividad.fechaPrevista(), actividad.estadoVisible(hoy)))
                 .toList();

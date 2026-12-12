@@ -25,3 +25,6 @@ Calendario mensual, semanal (lunes a domingo) y agenda, con filtros por activida
 ## Refinamiento para el cierre
 
 La vista mensual muestra hasta dos actividades por día y el total adicional, incluidos los días adyacentes para completar semanas. La vista semanal y la selección de un día en Lima conservan acceso a las acciones en la agenda. Los recordatorios personales incluyen atrasadas, de hoy y próximas, y se calculan independientemente de los filtros y del período visible. Editar, completar o cancelar refresca ambos resultados. La ficha de campaña distingue participantes, atenciones y fecha efectiva.
+
+## Vista de análisis en Etapa 6
+Análisis y alertas consulta la misma agenda y respeta la anticipación personal de cuenta y ganadería. Vencimientos, actividades de hoy y próximas mantienen su identificador y fecha de origen. Consultar estas proyecciones no crea avisos nuevos y funciona aunque el servicio IA esté detenido.

@@ -20,6 +20,7 @@ const vistas = {
   calendario: 'Calendario',
   reportes: 'Reportes',
   analisis: 'Análisis y alertas',
+  asistente: 'Asistente ganadero',
   anuncios: 'Anuncios',
   familia: 'Acceso familiar',
 } as const
@@ -36,12 +37,13 @@ const descripcionVista: Record<VistaGanaderia, string> = {
   calendario: 'Actividades y campañas organizadas por fecha.',
   reportes: 'Consulta los registros confirmados por período.',
   analisis: 'Seguimiento y análisis de los registros autorizados.',
+  asistente: 'Preguntas sobre los registros confirmados de tu ganadería.',
   anuncios: 'Publicaciones y ventas de la ganadería.', familia: 'Accesos y roles vigentes de la ganadería.',
 }
 
 const grupos = [
   { nombre: 'Trabajo diario', secciones: ['inicio', 'ganado', 'sanidad', 'reproduccion', 'produccion', 'calendario'] },
-  { nombre: 'Seguimiento', secciones: ['reportes', 'analisis'] },
+  { nombre: 'Seguimiento', secciones: ['reportes', 'analisis', 'asistente'] },
   { nombre: 'Gestión', secciones: ['anuncios', 'familia'] },
 ] as const satisfies readonly { nombre: string; secciones: readonly VistaGanaderia[] }[]
 
@@ -85,7 +87,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
     propietario || (id !== 'familia' && id !== 'anuncios'))
   const vistaActual = animalRuta ? 'ganado' : disponibles.includes(vista) ? vista : 'inicio'
   useEffect(() => { if (animalRuta) setVista('ganado') }, [animalRuta])
-  const vistaPropia = vistaActual === 'reportes' || vistaActual === 'analisis'
+  const vistaPropia = vistaActual === 'reportes' || vistaActual === 'analisis' || vistaActual === 'asistente'
   const gruposVisibles = grupos.map(grupo => ({
     nombre: grupo.nombre,
     secciones: grupo.secciones.filter(id => disponibles.includes(id)),
@@ -150,7 +152,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
             {grupo.secciones.map(id => <button key={id} type="button"
               aria-current={id === vistaActual ? 'page' : undefined}
               data-modulo={id} title={vistas[id]} aria-label={vistas[id]}
-              onClick={() => navegar(id)}><Icono nombre={id}/><span>{vistas[id]}</span></button>)}
+              onClick={() => navegar(id)}><Icono nombre={id === 'asistente' ? 'analisis' : id}/><span>{vistas[id]}</span></button>)}
           </div>)}
         </nav>
         <div className="gc-pie-menu">
@@ -176,7 +178,8 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
             </select>
           </label>
           <div className="producer-context"><span data-online={conectado}>{conectado ? 'En línea' : 'Sin conexión'}</span>
-            {pendientes > 0 && <span className="gc-pendientes"><Icono nombre="nube"/>{pendientes} {pendientes === 1 ? 'pendiente' : 'pendientes'}</span>}
+            {pendientes > 0 && <button type="button" className="gc-pendientes" aria-label="Abrir centro de sincronización"
+              onClick={() => navegar('ganado', { formulario: 'automatic-sync-title' })}><Icono nombre="nube"/>{pendientes} {pendientes === 1 ? 'pendiente' : 'pendientes'}</button>}
             {rolEnLinea && <span>{rolEnLinea === 'PROPIETARIO' ? 'Propietario' : rolEnLinea === 'EDITOR' ? 'Editor' : 'Lector'}</span>}
           </div>
           {onGestion && <button className="button button-outline gc-gestion" type="button" aria-controls="farms-management"
@@ -185,7 +188,7 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
         </header>
         <div className="producer-content" role="region" aria-label={vistas[vistaActual]} tabIndex={-1} ref={contenidoVista}>
           {vistaActual !== 'inicio' && <header className="gc-encabezado-modulo" data-modulo={vistaActual}>
-            <span className="hf-icono"><Icono nombre={vistaActual}/></span>
+            <span className="hf-icono"><Icono nombre={vistaActual === 'asistente' ? 'analisis' : vistaActual}/></span>
             <div><h2>{vistas[vistaActual]}</h2><p>{descripcionVista[vistaActual]}</p></div>
           </header>}
           {vistaActual === 'inicio' && <InicioGanaderia nombre={ganaderia.nombre} ganaderiaId={ganaderia.id} token={sesion.accessToken}
@@ -201,10 +204,10 @@ export function EspacioGanaderia({ ganaderia, ganaderias, sesion, conectado, onS
                 token={sesion.accessToken} onSesionInvalida={onSesionInvalida} />
             : <section className="producer-home"><h2>Reportes</h2>
                 <p>Recupera la conexión para consultar los registros confirmados.</p></section>)}
-          {vistaActual === 'analisis' && (conectado
-            ? <AnalisisPanel key={ganaderia.id} ganaderiaId={ganaderia.id}
+          {(vistaActual === 'analisis' || vistaActual === 'asistente') && (conectado
+            ? <AnalisisPanel key={sesion.usuarioId + ':' + ganaderia.id + ':' + vistaActual} solo={vistaActual} ganaderiaId={ganaderia.id} ganaderiaNombre={ganaderia.nombre}
                 token={sesion.accessToken} onSesionInvalida={onSesionInvalida} />
-            : <section className="producer-home"><h2>Análisis y alertas</h2>
+            : <section className="producer-home"><h2>{vistas[vistaActual]}</h2>
                 <p>Recupera la conexión para consultar los registros confirmados.</p></section>)}
           {propietario && familiaVisitada && <div hidden={vistaActual !== 'familia'}>
             <AccesoFamiliarPanel ganaderiaId={ganaderia.id}

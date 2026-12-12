@@ -38,7 +38,7 @@ function crearAlmacen(
   fabrica: FabricaIndexedDbFalsa,
   ahora: () => Date = () => new Date('2026-11-19T12:00:00Z'),
 ) {
-  return new AlmacenOperacionesPendientesIndexedDb({
+  return new AlmacenOperacionesPendientesIndexedDb({ formatoHistorico: true,
     indexedDB: fabrica.factory,
     nombreBase: 'prueba-offline',
     ahora,
@@ -246,7 +246,7 @@ describe('almacenamiento IndexedDB de operaciones pendientes', () => {
   })
 
   it('informa de forma segura cuando IndexedDB no está disponible', async () => {
-    const almacen = new AlmacenOperacionesPendientesIndexedDb()
+    const almacen = new AlmacenOperacionesPendientesIndexedDb({ formatoHistorico: true })
     await expect(almacen.listarPendientes({
       usuarioId: usuario1,
       ganaderiaId: ganaderia1,

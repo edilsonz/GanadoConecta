@@ -8,6 +8,10 @@ import pe.ganadoconecta.modulos.sanidad.dominio.TipoEventoSanitario;
 public interface RepositorioEventosSanitarios {
     ResultadoEventoSanitario registrar(EventoSanitario evento, UUID operationId,
             byte[] huella, int schemaVersion);
+    default ResultadoEventoSanitario consultarRecibo(EventoSanitario evento, UUID operacion, byte[] huella) {
+        return null;
+    }
+
     List<EventoSanitario> listar(UUID ganaderiaId, UUID animalId,
             TipoEventoSanitario filtro);
 }

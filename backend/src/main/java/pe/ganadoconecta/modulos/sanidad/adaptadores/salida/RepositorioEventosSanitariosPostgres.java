@@ -51,14 +51,26 @@ public final class RepositorioEventosSanitariosPostgres
         catch(DuplicateKeyException ex){throw new ConflictoSanitarioException();}
         catch(DataAccessException ex){throw new PersistenciaSanitariaException(ex);}
     }
+    @Override
+    public ResultadoEventoSanitario consultarRecibo(EventoSanitario e, UUID operacion, byte[] huella) {
+        try {
+            return reprocesar(e, operacion, huella);
+        } catch (ConflictoSanitarioException ausencia) {
+            return null;
+        } catch (DataAccessException fallo) {
+            throw new PersistenciaSanitariaException(fallo);
+        }
+    }
+
     private ResultadoEventoSanitario reprocesar(EventoSanitario e,UUID operacion,byte[] huella){
         List<Operacion> guardadas=jdbc.query("""
                 SELECT ganaderia_id,animal_id,evento_id,actor_usuario_id,tipo,
                        huella_sha256,confirmado_en FROM sanidad.operacion_confirmada
-                WHERE operacion_id=? FOR UPDATE
+                WHERE operacion_id = ? AND ganaderia_id = ? AND animal_id = ? AND evento_id = ?
+                    AND actor_usuario_id = ? AND tipo = 'REGISTRAR_EVENTO_SANITARIO' FOR UPDATE
                 """,(rs,n)->new Operacion(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
                     rs.getObject(3,UUID.class),rs.getObject(4,UUID.class),rs.getString(5),
-                    rs.getBytes(6),rs.getObject(7,OffsetDateTime.class)),operacion);
+                    rs.getBytes(6),rs.getObject(7,OffsetDateTime.class)), operacion, e.ganaderiaId(), e.animalId(), e.id(), e.creadoPor());
         if(guardadas.size()!=1||!guardadas.getFirst().coincide(e,huella))
             throw new ConflictoSanitarioException();
         return new ResultadoEventoSanitario(operacion,e.id(),

@@ -76,3 +76,16 @@ El refinamiento visual de SPEC-14 conserva V26 y los DTO existentes. El dato de 
 - Los documentos exportados son proyecciones bajo demanda. No se guardan en PostgreSQL, Redis, IndexedDB, Service Worker ni volúmenes de fotografías. La pantalla y la descarga comparten filtros y reglas de agregación. Una modificación concurrente de los datos puede reflejarse en una descarga posterior.
 - El refinamiento conserva V27 y V28. La auditoría administrativa identifica al actor y a la cuenta afectada con sus UUID y resuelve sus correos actuales al consultar. La suspensión conserva titularidad, membresías, invitaciones, pendientes e historiales. Los anuncios mantienen su estado de publicación y se gestionan con el permiso independiente de moderación.
 - El cierre de seguridad reutiliza `identidad.prueba_cuenta` con finalidad `REAUTENTICAR`. El registro conserva la huella, el actor, la versión de seguridad, la sesión y el ámbito estable de la mutación. Las acciones de cuenta incluyen la huella del motivo normalizado. El consumo se confirma junto con la mutación y su auditoría. V1–V28 permanecen sin cambios.
+
+## Persistencia de Etapa 6
+La conversación vive en memoria. La base PostgreSQL mantiene V28. IndexedDB V4 incorpora una proyección básica y revocable por cuenta y ganadería en `fichasPreparadas`, independiente de los sobres pendientes, los recibos y el almacenamiento de fotografías.
+
+### IndexedDB V4 — Fichas cifradas
+
+El almacén `fichasPreparadas` admite sobres de formato 1, con ámbito usuario/ganadería, fecha de preparación, vencimiento y revisión autenticados. El contenido cifrado contiene el nombre de la ganadería y únicamente los campos básicos de las fichas seleccionadas. Sal e IV se conservan con el sobre. La frase y la clave de descifrado permanecen fuera de IndexedDB. Los almacenes previos se mantienen, incluidos los recibos. La marca opcional `archivadaEnLocal` excluye conflictos y rechazos de validación de la cola activa sin borrar ni modificar el sobre original. PostgreSQL permanece en V28.
+
+### IndexedDB V5 — Cola cifrada
+
+`llavesColaOffline` conserva únicamente el envoltorio AES-GCM de la clave de datos por ámbito. El almacén de altas y el almacén histórico de sanidad conservan los índices técnicos. El segundo admite el discriminante `PESAJE` y aplica las mismas reglas de lease. El cuerpo y el recibo tienen sobres separados y datos asociados por ámbito, operación, recurso y tipo. El cifrado y la comprobación del contenido ocurren fuera de la transacción. La transacción compara el original, el contexto y la revisión de la clave antes de sustituir los registros del ámbito. Los registros descartados conservan tanto su sobre como la marca de archivo. V1–V28 de PostgreSQL permanecen intactas. Los recibos exactos reutilizan las filas ya confirmadas.
+
+La frase privada es independiente de la contraseña. PBKDF2-HMAC-SHA256 con 600 000 iteraciones y sal aleatoria deriva la clave que envuelve el material de datos. AES-256-GCM protege los contenidos con IV aleatorios y datos asociados. La rotación comprueba la revisión y el acceso antes de confirmar la copia y su clave envuelta. Los ámbitos antiguos mantienen su formato hasta la migración autorizada. Perder la única frase puede dejar inaccesibles los sobres originales; expiración, logout y revocación no los borran.

@@ -3,6 +3,7 @@ package pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -33,6 +34,19 @@ public class HistorialSanitarioControlador {
                 .cacheControl(CacheControl.noStore()).body(new ResultadoRespuesta(
                     r.operationId(),r.eventId(),r.estado().name(),r.confirmadoEn()));
     }
+    @PostMapping("/recibo")
+    ResponseEntity<ResultadoRespuesta> consultarRecibo(@PathVariable UUID ganaderiaId,
+            @PathVariable UUID animalId, @RequestBody RegistroSolicitud body,
+            @RequestParam Map<String, String> parametros,
+            @AuthenticationPrincipal IdentidadAutenticada identidad) {
+        if (!parametros.isEmpty()) throw new SolicitudSanitariaInvalidaException();
+        var recibo = registrar.consultarRecibo(body.aDominio(ganaderiaId, animalId),
+                identidad.usuarioId(), identidad.sesionId());
+        return recibo.map(r -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ResultadoRespuesta(r.operationId(), r.eventId(), r.estado().name(), r.confirmadoEn())))
+                .orElseGet(() -> ResponseEntity.status(404).cacheControl(CacheControl.noStore()).build());
+    }
+
     @GetMapping ResponseEntity<List<EventoRespuesta>> listar(@PathVariable UUID ganaderiaId,
             @PathVariable UUID animalId,@RequestParam(required=false) String tipo,
             @RequestParam MultiValueMap<String,String> parametros,

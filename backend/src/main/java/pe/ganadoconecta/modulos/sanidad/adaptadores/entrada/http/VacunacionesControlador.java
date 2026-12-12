@@ -52,6 +52,19 @@ public class VacunacionesControlador {
                         resultado.estado().name(), resultado.confirmadoEn()));
     }
 
+    @PostMapping("/recibo")
+    ResponseEntity<ResultadoRespuesta> consultarRecibo(@PathVariable UUID ganaderiaId,
+            @PathVariable UUID animalId, @RequestBody RegistroSolicitud body,
+            @RequestParam Map<String, String> parametros,
+            @AuthenticationPrincipal IdentidadAutenticada identidad) {
+        if (!parametros.isEmpty()) throw new SolicitudSanitariaInvalidaException();
+        var recibo = registrar.consultarRecibo(body.aDominio(ganaderiaId, animalId),
+                identidad.usuarioId(), identidad.sesionId());
+        return recibo.map(r -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new ResultadoRespuesta(r.operationId(), r.eventId(), r.estado().name(), r.confirmadoEn())))
+                .orElseGet(() -> ResponseEntity.status(404).cacheControl(CacheControl.noStore()).build());
+    }
+
     @GetMapping
     ResponseEntity<List<VacunacionRespuesta>> listar(@PathVariable UUID ganaderiaId,
             @PathVariable UUID animalId, @RequestParam Map<String, String> parametros,

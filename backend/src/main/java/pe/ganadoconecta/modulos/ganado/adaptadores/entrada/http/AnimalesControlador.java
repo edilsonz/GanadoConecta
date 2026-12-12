@@ -52,17 +52,31 @@ public class AnimalesControlador {
         ResultadoRegistroAnimal resultado = registrar.ejecutar(
                 solicitud.aDominio(ganaderiaId),
                 identidad.usuarioId(), identidad.sesionId());
-        RegistroAnimalRespuesta respuesta = new RegistroAnimalRespuesta(
-                resultado.operacionId().valor(), resultado.animalId().valor(),
-                resultado.estado().name(), resultado.version(), resultado.confirmadoEn(),
-                resultado.areteCoincidente()
-                        ? List.of("ARETE_COINCIDENTE") : List.of());
         HttpStatus estado = resultado.estado()
                 == ResultadoRegistroAnimal.EstadoResultado.APLICADO
                 ? HttpStatus.CREATED : HttpStatus.OK;
         return ResponseEntity.status(estado)
                 .cacheControl(CacheControl.noStore())
-                .body(respuesta);
+                .body(respuesta(resultado));
+    }
+
+    @PostMapping("/recibo")
+    ResponseEntity<RegistroAnimalRespuesta> consultarRecibo(
+            @PathVariable UUID ganaderiaId,
+            @RequestBody RegistroAnimalSolicitud solicitud,
+            @RequestParam Map<String, String> parametros,
+            @AuthenticationPrincipal IdentidadAutenticada identidad) {
+        if (!parametros.isEmpty()) throw new SolicitudAnimalHttpInvalidaException();
+        var recibo = registrar.consultarRecibo(solicitud.aDominio(ganaderiaId),
+                identidad.usuarioId(), identidad.sesionId());
+        return recibo.map(valor -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(respuesta(valor)))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(CacheControl.noStore()).build());
+    }
+
+    private static RegistroAnimalRespuesta respuesta(ResultadoRegistroAnimal resultado) {
+        return new RegistroAnimalRespuesta(resultado.operacionId().valor(), resultado.animalId().valor(),
+                resultado.estado().name(), resultado.version(), resultado.confirmadoEn(),
+                resultado.areteCoincidente() ? List.of("ARETE_COINCIDENTE") : List.of());
     }
 
     record RegistroAnimalSolicitud(

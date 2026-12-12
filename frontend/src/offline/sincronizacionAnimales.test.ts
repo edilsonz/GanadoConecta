@@ -56,7 +56,7 @@ function confirmacion(
 }
 
 function crearAlmacen(fabrica = new FabricaIndexedDbFalsa()) {
-  return new AlmacenOperacionesPendientesIndexedDb({
+  return new AlmacenOperacionesPendientesIndexedDb({ formatoHistorico: true,
     indexedDB: fabrica.factory,
     nombreBase: 'sincronizacion-prueba',
     ahora: () => instante,
@@ -435,8 +435,8 @@ describe('sincronización sanitaria mediante el motor compartido', () => {
       ahora: () => instante,
     }
     return {
-      animales: new AlmacenOperacionesPendientesIndexedDb(opciones),
-      sanidad: new AlmacenEventosSanitariosPendientesIndexedDb(opciones),
+      animales: new AlmacenOperacionesPendientesIndexedDb({ ...opciones, formatoHistorico: true }),
+      sanidad: new AlmacenEventosSanitariosPendientesIndexedDb({ ...opciones, formatoHistorico: true }),
     }
   }
 

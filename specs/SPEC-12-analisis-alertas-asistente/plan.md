@@ -57,3 +57,9 @@ Verificación con JUnit, Spring MockMvc y PostgreSQL aislado para filtros,
 reglas de fecha, aislamiento y revocación. Vitest y Testing Library para
 estados y permisos de la UI. TypeScript, build PWA y Chrome para integrar y
 verificar los anchos de 360, 768 y 1440 px cuando el entorno lo permita.
+
+## Etapa 6 · contrato y evaluación
+El endpoint del asistente admite `INVENTARIO` para el conteo actual de toda la ganadería y el campo opcional `seguimiento=PESAJE_CONFIRMADO` para comparaciones de los dos pesajes recientes en el ámbito de la consulta. Un seguimiento conserva la intención, sin reutilizar cifras, notas ni respuestas como hechos. El tipo de evidencia de peso debe coincidir con la pregunta antes de publicar cifras. La respuesta indica `MODELO_LOCAL` o `REGISTROS`. FastAPI conserva el contrato interno y la validación de sus referencias temporales. El servidor mantiene la sesión y la membresía como autoridad y revalida después de la inferencia. Los avisos del calendario usan la anticipación personal y funcionan independientemente del modelo. El [corpus propuesto](corpus-propuesto.md) permanece sujeto a revisión y aprobación. «Detener consulta» cancela la espera HTTP y descarta el resultado del turno en el cliente. La inferencia interna puede terminar dentro de su plazo, sin publicar respuestas tardías.
+
+### Avisos descriptivos propuestos
+Mostrar la fecha del último peso registrado, identificar fichas sin mediciones en el período elegido y ofrecer un enlace a la agenda para actividades sin fecha de ejecución confirmada. Para un aviso recurrente, falta decidir los plazos, destinatarios y deduplicación. Son propuestas de organización de registros y no se habilitan como alertas automáticas.

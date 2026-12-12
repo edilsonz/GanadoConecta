@@ -185,3 +185,9 @@
   .gc-avatar-animal { width: 30px; height: 30px; }
   .gc-avatar-ficha { width: 46px; height: 46px; }
 }
+
+.animals-stage-ganado[data-flujo="alta"][data-offline="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'ficha' 'lista';
+}
+.animals-stage-ganado[data-flujo="alta"][data-offline="true"] > .animals-layout:not([hidden]) { display: block; }

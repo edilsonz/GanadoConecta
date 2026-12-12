@@ -187,6 +187,8 @@ class OpenApiConfiguracion {
                             .addProperty("desde", new DateSchema())
                             .addProperty("hasta", new DateSchema())
                             .addProperty("animalId", new UUIDSchema())
+                            .addProperty("seguimiento", new StringSchema()._enum(java.util.List.of("PESAJE_CONFIRMADO"))
+                                    .description("Intención de un pesaje confirmado en el mismo ámbito. La evidencia se vuelve a consultar."))
                             .required(java.util.List.of("pregunta", "tema", "desde", "hasta")))));
             case "CatalogoControlador.cargarFoto", "GestionFichaControlador.agregarFoto" -> operacion.requestBody(new RequestBody().required(true)
                     .content(cuerpo("image/jpeg", new BinarySchema())

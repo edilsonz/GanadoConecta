@@ -11,6 +11,10 @@ import {
   NOMBRE_BASE_OFFLINE,
 } from './indexedDbOffline'
 
+import type { CifradoOffline } from './cifradoOffline'
+import { abrirRegistro, cifrarReciboCola, conContextoDeCola, CustodiaColaOffline,
+  ErrorCustodiaCola, protegerRegistro, transaccionEscrituraCola, type MaterialCola } from './custodiaColaOffline'
+
 const CLAVES_PAYLOAD = new Set([
   'operationId', 'animalId', 'tipo', 'schemaVersion', 'baseVersion', 'sexo',
   'nombre', 'areteFrente', 'areteReverso', 'coloresIdentificacionTextil',
@@ -78,6 +82,10 @@ type RegistroOperacion = OperacionPendienteLocal & {
   clave: string
   contextoClave: string
   animalClave: string
+  archivadaEnLocal?: string
+  formatoProtegido?: 1
+  contenidoProtegido?: CifradoOffline
+  reciboProtegido?: CifradoOffline | null
 }
 
 export type CodigoErrorAlmacenamientoLocal =
@@ -99,6 +107,7 @@ type OpcionesAlmacen = {
   indexedDB?: IDBFactory
   nombreBase?: string
   ahora?: () => Date
+  formatoHistorico?: true
 }
 
 export class AlmacenOperacionesPendientesIndexedDb {
@@ -106,11 +115,13 @@ export class AlmacenOperacionesPendientesIndexedDb {
   private readonly nombreBase: string
   private readonly ahora: () => Date
   private apertura?: Promise<IDBDatabase>
+  private readonly custodia?: CustodiaColaOffline
 
   constructor(opciones: OpcionesAlmacen = {}) {
     this.factory = opciones.indexedDB ?? globalThis.indexedDB
     this.nombreBase = opciones.nombreBase ?? NOMBRE_BASE_OFFLINE
     this.ahora = opciones.ahora ?? (() => new Date())
+    if (!opciones.formatoHistorico) this.custodia = new CustodiaColaOffline(this.factory, this.nombreBase, () => this.ahora().getTime())
   }
 
   async guardarPendiente(
@@ -121,13 +132,13 @@ export class AlmacenOperacionesPendientesIndexedDb {
     const payload = validarYCopiarPayload(payloadRecibido)
     const db = await this.abrir()
     try {
-      const registro = await guardarEnTransaccion(
-        db,
-        ambitoValidado,
-        payload,
-        this.ahora,
-      )
-      return exponer(registro)
+      const material = await this.material(ambitoValidado)
+      const nuevo = crearRegistro(ambitoValidado, payload, this.ahora())
+      const persistible = material ? await protegerRegistro(ALMACEN_OPERACIONES, nuevo, material.clave) : nuevo
+      const registro = await guardarEnTransaccion(db, persistible, this.ahora, material)
+      const original = material ? await abrirRegistro(ALMACEN_OPERACIONES, registro, material.clave) : registro
+      if (!mismaOperacion(original, ambitoValidado, payload)) throw new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
+      return exponer(original)
     } catch (error) {
       throw traducirError(error)
     }
@@ -135,6 +146,8 @@ export class AlmacenOperacionesPendientesIndexedDb {
 
   async listarPendientes(ambito: AmbitoOperacionLocal): Promise<OperacionPendienteLocal[]> {
     const ambitoValidado = validarAmbito(ambito)
+    const material = await this.custodia?.material(ambitoValidado)
+    if (this.custodia && !material) return []
     const db = await this.abrir()
     const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readonly')
     const completada = esperarTransaccion(transaccion)
@@ -144,10 +157,11 @@ export class AlmacenOperacionesPendientesIndexedDb {
           .index(INDICE_OPERACIONES_CONTEXTO).getAll(claveContexto(ambitoValidado)),
       )
       await completada
-      return registros
-        .filter(registro => registro.estado !== 'SINCRONIZADO')
+      const pendientes = registros.filter(registro => registro.estado !== 'SINCRONIZADO' && !registro.archivadaEnLocal)
         .sort((a, b) => a.creadoEnLocal.localeCompare(b.creadoEnLocal))
-        .map(exponer)
+      const visibles = material ? await Promise.all(pendientes.map(r => abrirRegistro(ALMACEN_OPERACIONES, r, material.clave))) : pendientes
+      if (material && await this.custodia?.material(ambitoValidado) !== material) return []
+      return visibles.map(exponer)
     } catch (error) {
       await consumirFalloTransaccion(completada)
       throw traducirError(error)
@@ -160,6 +174,8 @@ export class AlmacenOperacionesPendientesIndexedDb {
   ): Promise<OperacionPendienteLocal | null> {
     const ambitoValidado = validarAmbito(ambito)
     validarUuid(operationId)
+    const material = await this.custodia?.material(ambitoValidado)
+    if (this.custodia && !material) return null
     const db = await this.abrir()
     const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readonly')
     const completada = esperarTransaccion(transaccion)
@@ -169,7 +185,10 @@ export class AlmacenOperacionesPendientesIndexedDb {
           .get(claveOperacion(ambitoValidado, operationId)),
       )
       await completada
-      return registro ? exponer(registro) : null
+      if (!registro) return null
+      const original = material ? await abrirRegistro(ALMACEN_OPERACIONES, registro, material.clave) : registro
+      if (material && await this.custodia?.material(ambitoValidado) !== material) return null
+      return exponer(original)
     } catch (error) {
       await consumirFalloTransaccion(completada)
       throw traducirError(error)
@@ -192,6 +211,7 @@ export class AlmacenOperacionesPendientesIndexedDb {
     }
     const db = await this.abrir()
     try {
+      const material = await this.material(ambitoValidado)
       const actualizado = await actualizarEnTransaccion(
         db,
         ambitoValidado,
@@ -199,8 +219,9 @@ export class AlmacenOperacionesPendientesIndexedDb {
         estado,
         ultimoError,
         this.ahora,
+        material,
       )
-      return exponer(actualizado)
+      return this.exponerProtegido(actualizado, material)
     } catch (error) {
       throw traducirError(error)
     }
@@ -220,6 +241,7 @@ export class AlmacenOperacionesPendientesIndexedDb {
     }
     const db = await this.abrir()
     try {
+      const material = await this.material(ambitoValidado)
       const reclamada = await reclamarEnTransaccion(
         db,
         ambitoValidado,
@@ -227,8 +249,9 @@ export class AlmacenOperacionesPendientesIndexedDb {
         leaseId,
         duracionLeaseMs,
         this.ahora,
+        material,
       )
-      return reclamada ? exponer(reclamada) : null
+      return reclamada ? this.exponerProtegido(reclamada, material) : null
     } catch (error) {
       throw traducirError(error)
     }
@@ -246,6 +269,10 @@ export class AlmacenOperacionesPendientesIndexedDb {
     validarConfirmacion(confirmacion, operationId)
     const db = await this.abrir()
     try {
+      const material = await this.material(ambitoValidado)
+      const original = material ? await this.obtener(ambitoValidado, operationId) : null
+      if (material && !original) throw new ErrorCustodiaCola('BLOQUEADA')
+      const recibo = material && original ? await cifrarReciboCola(ALMACEN_OPERACIONES, original, confirmacion, material) : undefined
       const actualizada = await resolverLeaseEnTransaccion(
         db,
         ambitoValidado,
@@ -255,8 +282,10 @@ export class AlmacenOperacionesPendientesIndexedDb {
         null,
         confirmacion,
         this.ahora,
+        material,
+        recibo,
       )
-      return exponer(actualizada)
+      return this.exponerProtegido(actualizada, material)
     } catch (error) {
       throw traducirError(error)
     }
@@ -277,6 +306,7 @@ export class AlmacenOperacionesPendientesIndexedDb {
     }
     const db = await this.abrir()
     try {
+      const material = await this.material(ambitoValidado)
       const actualizada = await resolverLeaseEnTransaccion(
         db,
         ambitoValidado,
@@ -286,11 +316,38 @@ export class AlmacenOperacionesPendientesIndexedDb {
         ultimoError,
         null,
         this.ahora,
+        material,
       )
-      return exponer(actualizada)
+      return this.exponerProtegido(actualizada, material)
     } catch (error) {
       throw traducirError(error)
     }
+  }
+
+  async confirmarReciboExacto(ambito: AmbitoOperacionLocal, operationId: string, confirmacion: ResultadoRegistroAnimal) {
+    validarAmbito(ambito)
+    validarUuid(operationId)
+    validarConfirmacion(confirmacion, operationId)
+    if (confirmacion.resultado !== 'REPROCESADO') throw new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
+    const material = await this.material(ambito)
+    const original = await this.obtener(ambito, operationId)
+    if (!original) throw new ErrorAlmacenamientoLocal('OPERACION_NO_ENCONTRADA')
+    const recibo = material ? await cifrarReciboCola(ALMACEN_OPERACIONES, original, confirmacion, material) : undefined
+    const db = await this.abrir()
+    return this.exponerProtegido(await resolverLeaseEnTransaccion(db, ambito, operationId,
+      null, 'SINCRONIZADO', null, confirmacion, this.ahora, material, recibo), material)
+  }
+
+  private async material(ambito: AmbitoOperacionLocal) {
+    const material = await this.custodia?.material(ambito)
+    if (this.custodia && !material) throw new ErrorCustodiaCola('BLOQUEADA')
+    return material
+  }
+
+  private async exponerProtegido(registro: RegistroOperacion, material?: MaterialCola | null) {
+    const original = material ? await abrirRegistro(ALMACEN_OPERACIONES, registro, material.clave) : registro
+    if (material && await this.custodia?.material(registro) !== material) throw new ErrorCustodiaCola('BLOQUEADA')
+    return exponer(original)
   }
 
   async cerrar(): Promise<void> {
@@ -319,14 +376,22 @@ export class AlmacenOperacionesPendientesIndexedDb {
   }
 }
 
-function guardarEnTransaccion(
-  db: IDBDatabase,
-  ambito: AmbitoOperacionLocal,
-  payload: SolicitudRegistroAnimalLocal,
-  ahora: () => Date,
-): Promise<RegistroOperacion> {
+function crearRegistro(ambito: AmbitoOperacionLocal, payload: SolicitudRegistroAnimalLocal,
+  ahora: Date): RegistroOperacion {
+  const instante = ahora.toISOString()
+  return {
+    ...ambito, operationId: payload.operationId, animalId: payload.animalId, payload,
+    estado: 'PENDIENTE', ultimoError: null, creadoEnLocal: instante, actualizadoEnLocal: instante,
+    intentos: 0, leaseId: null, leaseHasta: null, confirmacion: null,
+    clave: claveOperacion(ambito, payload.operationId), contextoClave: claveContexto(ambito),
+    animalClave: claveAnimal(ambito, payload.animalId),
+  }
+}
+
+function guardarEnTransaccion(db: IDBDatabase, registro: RegistroOperacion, ahora: () => Date,
+  material?: MaterialCola | null): Promise<RegistroOperacion> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readwrite')
+    const transaccion = transaccionEscrituraCola(db, ALMACEN_OPERACIONES, material)
     const almacen = transaccion.objectStore(ALMACEN_OPERACIONES)
     let resultado: RegistroOperacion | undefined
     let errorControlado: ErrorAlmacenamientoLocal | undefined
@@ -354,48 +419,22 @@ function guardarEnTransaccion(
       new ErrorAlmacenamientoLocal('TRANSACCION_FALLIDA'),
     )
 
-    const porOperacion = almacen.index(INDICE_OPERACION).get(payload.operationId)
-    porOperacion.onsuccess = () => {
-      const existente = porOperacion.result as RegistroOperacion | undefined
-      if (existente) {
-        if (mismaOperacion(existente, ambito, payload)) {
-          resultado = existente
-        } else {
-          errorControlado = new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
-        }
-        return
-      }
-      const porAnimal = almacen.index(INDICE_ANIMAL_PENDIENTE)
-        .get(claveAnimal(ambito, payload.animalId))
-      porAnimal.onsuccess = () => {
-        if (porAnimal.result) {
-          errorControlado = new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
+    conContextoDeCola(transaccion, material, ahora, () => {
+      const porOperacion = almacen.index(INDICE_OPERACION).get(registro.operationId)
+      porOperacion.onsuccess = () => {
+        const existente = porOperacion.result as RegistroOperacion | undefined
+        if (existente) {
+          if (existente.clave === registro.clave) resultado = existente
+          else errorControlado = new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
           return
         }
-        const instante = ahora().toISOString()
-        const registro: RegistroOperacion = {
-          ...ambito,
-          operationId: payload.operationId,
-          animalId: payload.animalId,
-          payload,
-          estado: 'PENDIENTE',
-          ultimoError: null,
-          creadoEnLocal: instante,
-          actualizadoEnLocal: instante,
-          intentos: 0,
-          leaseId: null,
-          leaseHasta: null,
-          confirmacion: null,
-          clave: claveOperacion(ambito, payload.operationId),
-          contextoClave: claveContexto(ambito),
-          animalClave: claveAnimal(ambito, payload.animalId),
-        }
-        const agregado = almacen.add(registro)
-        agregado.onsuccess = () => {
-          resultado = registro
+        const porAnimal = almacen.index(INDICE_ANIMAL_PENDIENTE).get(registro.animalClave)
+        porAnimal.onsuccess = () => {
+          if (porAnimal.result) errorControlado = new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
+          else almacen.add(registro).onsuccess = () => { resultado = registro }
         }
       }
-    }
+    })
   })
 }
 
@@ -406,9 +445,10 @@ function actualizarEnTransaccion(
   estado: EstadoOperacionLocal,
   ultimoError: CodigoErrorSeguroOperacion | null,
   ahora: () => Date,
+  material?: MaterialCola | null,
 ): Promise<RegistroOperacion> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readwrite')
+    const transaccion = transaccionEscrituraCola(db, ALMACEN_OPERACIONES, material)
     const almacen = transaccion.objectStore(ALMACEN_OPERACIONES)
     let resultado: RegistroOperacion | undefined
     let noEncontrada = false
@@ -436,6 +476,7 @@ function actualizarEnTransaccion(
       new ErrorAlmacenamientoLocal('TRANSACCION_FALLIDA'),
     )
 
+    conContextoDeCola(transaccion, material, ahora, () => {
     const consulta = almacen.get(claveOperacion(ambito, operationId))
     consulta.onsuccess = () => {
       const registro = consulta.result as RegistroOperacion | undefined
@@ -458,6 +499,7 @@ function actualizarEnTransaccion(
         resultado = actualizado
       }
     }
+    })
   })
 }
 
@@ -468,9 +510,10 @@ function reclamarEnTransaccion(
   leaseId: string,
   duracionLeaseMs: number,
   ahora: () => Date,
+  material?: MaterialCola | null,
 ): Promise<RegistroOperacion | null> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readwrite')
+    const transaccion = transaccionEscrituraCola(db, ALMACEN_OPERACIONES, material)
     const almacen = transaccion.objectStore(ALMACEN_OPERACIONES)
     let resultado: RegistroOperacion | null = null
     let errorControlado: ErrorAlmacenamientoLocal | undefined
@@ -495,6 +538,7 @@ function reclamarEnTransaccion(
       new ErrorAlmacenamientoLocal('TRANSACCION_FALLIDA'),
     )
 
+    conContextoDeCola(transaccion, material, ahora, () => {
     const consulta = almacen.get(claveOperacion(ambito, operationId))
     consulta.onsuccess = () => {
       const encontrado = consulta.result as RegistroOperacion | undefined
@@ -526,6 +570,7 @@ function reclamarEnTransaccion(
       }
       almacen.put(resultado)
     }
+    })
   })
 }
 
@@ -533,14 +578,16 @@ function resolverLeaseEnTransaccion(
   db: IDBDatabase,
   ambito: AmbitoOperacionLocal,
   operationId: string,
-  leaseId: string,
+  leaseId: string | null,
   estado: EstadoOperacionLocal,
   ultimoError: CodigoErrorSeguroOperacion | null,
   confirmacion: ResultadoRegistroAnimal | null,
   ahora: () => Date,
+  material?: MaterialCola | null,
+  recibo?: CifradoOffline,
 ): Promise<RegistroOperacion> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_OPERACIONES, 'readwrite')
+    const transaccion = transaccionEscrituraCola(db, ALMACEN_OPERACIONES, material)
     const almacen = transaccion.objectStore(ALMACEN_OPERACIONES)
     let resultado: RegistroOperacion | undefined
     let errorControlado: ErrorAlmacenamientoLocal | undefined
@@ -565,6 +612,7 @@ function resolverLeaseEnTransaccion(
       new ErrorAlmacenamientoLocal('TRANSACCION_FALLIDA'),
     )
 
+    conContextoDeCola(transaccion, material, ahora, () => {
     const consulta = almacen.get(claveOperacion(ambito, operationId))
     consulta.onsuccess = () => {
       const encontrado = consulta.result as RegistroOperacion | undefined
@@ -573,7 +621,9 @@ function resolverLeaseEnTransaccion(
         return
       }
       const registro = normalizarRegistro(encontrado)
-      if (registro.estado !== 'SINCRONIZANDO' || registro.leaseId !== leaseId) {
+      const conciliable = leaseId === null && registro.leaseId === null && !registro.archivadaEnLocal
+        && (registro.estado === 'CONFLICTO' || registro.estado === 'ERROR_REINTENTABLE')
+      if (!conciliable && (leaseId === null || registro.estado !== 'SINCRONIZANDO' || registro.leaseId !== leaseId)) {
         errorControlado = new ErrorAlmacenamientoLocal('OPERACION_CONFLICTIVA')
         return
       }
@@ -587,11 +637,12 @@ function resolverLeaseEnTransaccion(
         ultimoError,
         leaseId: null,
         leaseHasta: null,
-        confirmacion,
+        ...(registro.formatoProtegido ? { reciboProtegido: recibo ?? null } : { confirmacion }),
         actualizadoEnLocal: ahora().toISOString(),
       }
       almacen.put(resultado)
     }
+    })
   })
 }
 
@@ -772,7 +823,7 @@ function normalizarRegistro(registro: RegistroOperacion): RegistroOperacion {
       ? registro.intentos : 0,
     leaseId: typeof registro.leaseId === 'string' ? registro.leaseId : null,
     leaseHasta: typeof registro.leaseHasta === 'string' ? registro.leaseHasta : null,
-    confirmacion: registro.confirmacion ?? null,
+    ...(registro.formatoProtegido ? {} : { confirmacion: registro.confirmacion ?? null }),
   }
 }
 

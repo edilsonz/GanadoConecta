@@ -15,8 +15,9 @@ export async function hasta(probar, descripcion, plazo = 10_000) {
   throw Error(descripcion)
 }
 
-export async function abrirChrome(exe, certificado) {
-  const perfil = await mkdtemp(join(tmpdir(), 'ganadoconecta-chrome-e2e-'))
+export async function abrirChrome(exe, certificado, opciones = {}) {
+  const perfil = opciones.perfil ?? await mkdtemp(join(tmpdir(), 'ganadoconecta-chrome-e2e-'))
+  const puertoAnterior = opciones.perfil ? await readFile(join(perfil, 'DevToolsActivePort'), 'utf8').catch(() => '') : ''
   const certificadoLocal = new X509Certificate(await readFile(certificado))
   const pin = createHash('sha256').update(certificadoLocal.publicKey.export({ type: 'spki', format: 'der' })).digest('base64')
   const proceso = spawn(exe, ['--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
@@ -28,7 +29,8 @@ export async function abrirChrome(exe, certificado) {
   try {
     const puerto = await hasta(async () => {
       if (arranqueFallido || proceso.exitCode !== null) throw Error('Chrome terminó antes de iniciar la prueba')
-      return readFile(join(perfil, 'DevToolsActivePort'), 'utf8').catch(() => '')
+      const publicado = await readFile(join(perfil, 'DevToolsActivePort'), 'utf8').catch(() => '')
+      return publicado !== puertoAnterior && /^\d+\r?\n\/devtools\/browser\//.test(publicado) ? publicado : ''
     }, 'Chrome no abrió DevTools', 25_000)
     const [numero, ruta] = puerto.trim().split(/\r?\n/)
     ws = new WebSocket(`ws://127.0.0.1:${numero}${ruta}`)
@@ -46,13 +48,13 @@ export async function abrirChrome(exe, certificado) {
         pendientes.delete(mensaje.id)
       } else eventos.get(mensaje.sessionId)?.(mensaje)
     })
-    function enviar(method, params = {}, sessionId) {
+    function enviar(method, params = {}, sessionId, plazo = 18_000) {
       return new Promise((resolve, reject) => {
         const id = ++indice
         const tiempo = setTimeout(() => {
           pendientes.delete(id)
           reject(Error(`Chrome no respondió a ${method}`))
-        }, 18_000)
+        }, plazo)
         pendientes.set(id, mensaje => {
           clearTimeout(tiempo)
           if (mensaje.error) reject(Error(`Chrome rechazó ${method}`))
@@ -62,10 +64,10 @@ export async function abrirChrome(exe, certificado) {
       })
     }
     async function pagina({ ancho = 1440, alto = 980, movil = false } = {}) {
-      const { browserContextId } = await enviar('Target.createBrowserContext')
+      const browserContextId = opciones.perfil ? undefined : (await enviar('Target.createBrowserContext')).browserContextId
       const { targetId } = await enviar('Target.createTarget', { url: 'about:blank', browserContextId })
       const { sessionId } = await enviar('Target.attachToTarget', { targetId, flatten: true })
-      const cdp = (metodo, params) => enviar(metodo, params, sessionId)
+      const cdp = (metodo, params, plazo) => enviar(metodo, params, sessionId, plazo)
       const excepciones = []
       eventos.set(sessionId, ({ method, params }) => {
         if (method === 'Page.javascriptDialogOpening') {
@@ -81,9 +83,9 @@ export async function abrirChrome(exe, certificado) {
       return {
         excepciones,
         cdp,
-        async evaluar(expression) {
+        async evaluar(expression, plazo) {
           const { result, exceptionDetails } = await cdp('Runtime.evaluate',
-            { expression, awaitPromise: true, returnByValue: true, userGesture: true })
+            { expression, awaitPromise: true, returnByValue: true, userGesture: true }, plazo)
           if (exceptionDetails) throw Error('Falló una comprobación dentro de la página')
           return result.value
         },
@@ -95,10 +97,19 @@ export async function abrirChrome(exe, certificado) {
           const { data } = await cdp('Page.captureScreenshot', { format: 'png', fromSurface: true })
           await writeFile(rutaArchivo, Buffer.from(data, 'base64'))
         },
-        cerrar: () => enviar('Target.disposeBrowserContext', { browserContextId }),
+        cerrar: () => browserContextId ? enviar('Target.disposeBrowserContext', { browserContextId })
+          : enviar('Target.closeTarget', { targetId }),
       }
     }
-    return { pagina, cerrar: () => { ws.close(); proceso.kill() } }
+    return { pagina, cerrar: async () => {
+      if (opciones.perfil && proceso.exitCode === null) {
+        const salida = new Promise(resolve => proceso.once('exit', resolve))
+        void enviar('Browser.close', {}, undefined, 5000).catch(() => undefined)
+        await Promise.race([salida, esperar(5000)])
+      }
+      ws.close()
+      if (proceso.exitCode === null) proceso.kill()
+    } }
   } catch (error) {
     ws?.close()
     proceso.kill()

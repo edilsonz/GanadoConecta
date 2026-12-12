@@ -1,4 +1,4 @@
-import type { SolicitudRegistroAnimal } from '../features/ganado/animalesApi'
+import type { ResultadoRegistroAnimal, SolicitudRegistroAnimal } from '../features/ganado/animalesApi'
 import {
   ServicioAutorizacionOffline,
   type ResultadoAutorizacionOffline,
@@ -8,6 +8,8 @@ import {
   AlmacenOperacionesPendientesIndexedDb,
   type OperacionPendienteLocal,
 } from './operacionesPendientesDb'
+
+import { custodiaCola } from './custodiaColaOffline'
 
 const autorizacion = new ServicioAutorizacionOffline()
 const operaciones = new AlmacenOperacionesPendientesIndexedDb()
@@ -71,12 +73,14 @@ export async function guardarRegistroPendienteAutorizado(
 export async function bloquearContextosOfflineUsuario(
   usuarioId: string,
 ): Promise<number> {
+  custodiaCola.bloquear(undefined, usuarioId)
   return autorizacion.bloquearPorCierreOCambioDeCuenta(usuarioId)
 }
 
 export async function requerirRevalidacionOffline(
   ambito: Ambito,
 ): Promise<void> {
+  custodiaCola.bloquear(ambito)
   return autorizacion.requerirRevalidacionLocal(
     ambito.usuarioId,
     ambito.ganaderiaId,
@@ -84,8 +88,13 @@ export async function requerirRevalidacionOffline(
 }
 
 export async function bloquearAccesoOffline(ambito: Ambito): Promise<void> {
+  custodiaCola.bloquear(ambito)
   return autorizacion.bloquearAccesoLocal(
     ambito.usuarioId,
     ambito.ganaderiaId,
   )
+}
+
+export async function confirmarReciboAnimalLocal(ambito: Ambito, recibo: ResultadoRegistroAnimal): Promise<void> {
+  await operaciones.confirmarReciboExacto(ambito, recibo.operationId, recibo)
 }

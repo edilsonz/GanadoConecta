@@ -25,6 +25,7 @@ import {
   ErrorSincronizacion,
   sincronizarPendientesManualmente,
 } from '../../offline/sincronizacionAnimales'
+import { custodiaCola } from '../../offline/custodiaColaOffline'
 import { useEstadoActividadPwa } from '../../pwa/pwaActividad'
 import type { OperacionPendienteLocal } from '../../offline/operacionesPendientesDb'
 import { listarEventosSanitariosPendientesAutorizados } from '../../offline/registroSanidadOffline'
@@ -64,6 +65,13 @@ vi.mock('../../offline/sincronizacionAnimales', () => ({
     }
   },
   sincronizarPendientesManualmente: vi.fn(),
+}))
+
+const custodiaAbierta = vi.hoisted(() => ({}))
+vi.mock('../../offline/custodiaColaOffline', async original => ({
+  ...await original<typeof import('../../offline/custodiaColaOffline')>(),
+  custodiaCola: { material: vi.fn(), bloquear: vi.fn(), estado: vi.fn(() => Promise.resolve({ pendientes: 0, antiguos: 0 })) },
+  observarCustodia: () => () => undefined,
 }))
 
 const ganaderia = {
@@ -141,6 +149,7 @@ function EstadoActividadPwa() {
 
 describe('Panel de animales', () => {
   beforeEach(() => {
+    vi.mocked(custodiaCola.material).mockResolvedValue(custodiaAbierta as NonNullable<Awaited<ReturnType<typeof custodiaCola.material>>>)
     vi.mocked(consultarAccesoGanaderia).mockReset()
     vi.mocked(listarAnimales).mockReset()
     vi.mocked(consultarAnimal).mockReset()
@@ -270,7 +279,8 @@ describe('Panel de animales', () => {
     expect(await screen.findByText('sin-formulario')).toBeInTheDocument()
   })
 
-  it('prepara offline solo tras una decisión explícita en un dispositivo de confianza', async () => {
+  it('requiere preparación cifrada explícita y no amplía el plazo al abrir el alta', async () => {
+    vi.mocked(custodiaCola.material).mockResolvedValue(null)
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Nuevo bovino' }))
@@ -279,16 +289,9 @@ describe('Panel de animales', () => {
 
     fireEvent.click(boton)
 
-    await waitFor(() => expect(prepararAccesoOfflineConfirmado)
-      .toHaveBeenCalledWith(sesion.usuarioId, accesoPropietario))
-    expect(await screen.findByText(/máximo de 168 horas/)).toBeInTheDocument()
-    expect(screen.getByText('Trabajo sin conexión preparado')).toBeInTheDocument()
-    expect(screen.getByText('El navegador informa: con conexión')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Preparar trabajo sin conexión' })).not.toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('Sexo *'), { target: { value: 'HEMBRA' } })
-    expect(screen.queryByText(/máximo de 168 horas/)).not.toBeInTheDocument()
-    expect(screen.getByText('Trabajo sin conexión preparado')).toBeInTheDocument()
+    expect(await screen.findByText(/selecciona las fichas y configura o introduce la frase local/)).toBeVisible()
+    expect(prepararAccesoOfflineConfirmado).not.toHaveBeenCalled()
+    expect(screen.queryByText('Trabajo sin conexión preparado')).not.toBeInTheDocument()
   })
 
   it('muestra el estado de red del navegador sin convertirlo por sí solo en guardado local', async () => {
@@ -547,7 +550,7 @@ describe('Panel de animales', () => {
 
     const vista = render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
     expect(await screen.findByText('LOCAL-7')).toBeInTheDocument()
-    expect(screen.getByText(/Trabajas con la autorización local vigente/)).toBeInTheDocument()
+    expect(screen.getByText(/Desbloquea la copia local/)).toBeInTheDocument()
     expect(listarAnimales).not.toHaveBeenCalled()
 
     vista.unmount()

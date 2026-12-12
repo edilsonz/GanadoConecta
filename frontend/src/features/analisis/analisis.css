@@ -38,6 +38,38 @@
 .asistente-pregunta { justify-self: end; background: var(--salvia); }
 .asistente-respuesta { background: var(--crema); border: 1px solid var(--borde); }
 .asistente-conversacion li { font-size: .85rem; }
-@media (min-width: 1150px) {
-  .analisis-workspace { grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); }
+
+
+.asistente-encabezado, .asistente-sugerencias {
+  display: flex; flex-wrap: wrap; gap: .65rem; align-items: center;
 }
+.asistente-encabezado { justify-content: space-between; }
+.asistente-panel { border-top: 3px solid #0d9488; min-width: 0; }
+.asistente-formulario textarea { width: 100%; resize: vertical; }
+.asistente-conversacion { overflow-wrap: anywhere; }
+.asistente-respuesta { border-left: 3px solid #0d9488; padding-inline-start: .75rem; }
+.asistente-sugerencias button { min-height: 44px; white-space: normal; text-align: start; }
+
+.analisis-workspace { grid-template-columns: minmax(0, 1fr); }
+.analisis-resumen > .analisis-tarjeta { margin-block: 0; }
+.analisis-resumen > .analisis-tarjeta + .analisis-tarjeta { margin-top: 1rem; }
+.asistente-panel { margin-block: 0; }
+.asistente-conversacion { max-height: min(47dvh, 32rem); overflow-y: auto; overscroll-behavior-y: contain; }
+.asistente-conversacion:empty { display: none; }
+.asistente-respuesta { max-width: min(100%, 75ch); }
+.asistente-panel select { max-width: 100%; }
+@media (max-width: 767px) {
+  .asistente-conversacion { max-height: min(28dvh, 20rem); }
+  .asistente-panel .asistente-sugerencias { gap: .35rem; }
+}
+
+.asistente-hechos { display: flex; flex-wrap: wrap; gap: .55rem; margin-block: .75rem; }
+.asistente-hechos > div { flex: 1 0 7.75rem; padding: .55rem .65rem; border-radius: .6rem; background: var(--salvia); }
+.asistente-hechos dt, .asistente-hechos time { font-size: .83rem; }
+.asistente-hechos dd { margin: 0; font-weight: 650; }
+
+@media (max-width: 767px) {
+  .asistente-conversacion { max-height: min(24dvh, 16rem); }
+  .asistente-formulario textarea { min-height: 3.5rem; scroll-margin-block: 6rem 1rem; }
+}
+.asistente-conversacion:focus-visible { outline: 2px solid var(--verde-bosque); outline-offset: 3px; }

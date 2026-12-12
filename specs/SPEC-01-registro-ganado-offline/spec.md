@@ -4,7 +4,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | **Aprobada — Implementación en curso** |
+| Estado | **Aprobada — Alcance de Etapa 6 implementado y validado** |
 | Fecha | Revisión DP01: 16 de noviembre de 2026; borrador inicial: 15 de noviembre de 2026 |
 | Requisitos | RF01 (registro/login y sesión mínima), RF02 y RF17; RF21 para pertenencia y permisos; RF20 solo alta individual. Perfil completo e invitaciones fuera de alcance. |
 | Historias | HU01 (registro/login), HU02, HU18, HU21 (alta individual), HU22 (propietario inicial, pertenencia y revocación; sin invitaciones) |
@@ -474,3 +474,16 @@ actualizada y revisión final. La redacción de estos documentos no cumple esa c
 ## Consolidación visual
 
 Consultar los [criterios de experiencia de la Etapa 1](experiencia-etapa-1.md) para la portada, acceso y registro independientes, selector y resumen de ganaderías.
+
+## Etapa 6 · copia privada preparada
+La preparación expresa guarda solo una página ya autorizada y sus campos básicos en IndexedDB, separada de operaciones originales, fotografías, historiales y Cache Storage. La copia se particiona por cuenta y ganadería y muestra su fecha, cantidad y alcance parcial. Se exige un contexto vigente de hasta 168 horas y se conservan las operaciones originales si se bloquea la consulta. Al detectar revocación se retira la copia y se bloquean los pendientes. IndexedDB por sí solo no cifra frente a quien accede al perfil del navegador. No hay revocación remota instantánea sin red.
+
+### Etapa 6 — Consulta privada preparada
+
+Para consultar fichas básicas tras cerrar y reabrir el navegador sin conexión, el productor selecciona hasta 30 fichas, autoriza el dispositivo y configura una frase local independiente durante una sesión con membresía vigente. La pantalla de desbloqueo permite leer únicamente esa selección hasta el vencimiento de 168 horas y bloquearla manualmente. La preparación y el desbloqueo son independientes de la instalación de la PWA y de la sesión remota.
+
+El cambio de frase requiere la anterior. Si se olvida, se puede preparar otra copia con autorización online. Los registros pendientes se conservan en su almacén anterior. Una copia confirmada retirada tras revocación no se reconstruye sin nueva preparación expresa. El funcionamiento de la cola anterior sigue sujeto al contexto offline y la autorización online. IndexedDB V5 protege el contenido canónico y los recibos de la cola que se migra con la frase y autorización del ámbito. Los registros históricos de otros ámbitos se conservan hasta que su titular complete la migración.
+
+El centro de sincronización se abre desde el indicador de pendientes. Un conflicto o rechazo de validación puede retirarse explícitamente de la cola activa si el contexto de escritura sigue vigente. Se conserva el sobre original, con su estado bloqueado y fecha de descarte. La interfaz advierte que esta acción es local y no revierte registros remotos. Una coincidencia en animalId solo permite revisar la ficha remota. La conciliación usa el endpoint protegido de recibo exacto. El servidor coteja actor, ámbito, tipo, identificadores y contenido canónico. Una coincidencia devuelve el recibo original. El resultado ausente o distinto se expresa con 404, sin distinguir recibos ajenos. La consulta no registra animales ni cambia el historial.
+
+Con un ámbito preparado y una frase válida, la reapertura de Chrome sin conexión permite seguir consultando fichas y agregar altas provisionales, eventos sanitarios admitidos y pesajes de animales confirmados. El rol lector solo consulta. La cuenta debe recuperar una sesión online real para enviar los sobres. La reconexión por sí sola no amplía la autorización offline. Un recibo exacto puede conciliar un conflicto o fallo reintentable después de comprobar que ninguna pestaña conserva su lease.

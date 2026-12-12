@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import pe.ganadoconecta.modulos.identidad.aplicacion.AutorizarAccesoGanaderiaTransaccional;
 import pe.ganadoconecta.modulos.identidad.aplicacion.PermisoGanaderia;
@@ -14,9 +15,11 @@ public final class ControlPeso {
     public record Medicion(UUID id, BigDecimal kilos, LocalDate fecha, String observaciones) {}
     public record Registro(Medicion medicion, UUID ganaderia, UUID animal, UUID actor, Instant ahora) {}
     public enum Resultado { APLICADO, REPROCESADO, CONFLICTO }
+    public record Recibo(Resultado resultado, Instant confirmadoEn) {}
     public interface Repositorio {
         List<Medicion> listar(UUID ganaderia, UUID animal);
-        Resultado registrar(Registro registro);
+        Recibo registrar(Registro registro);
+        Instant consultarRecibo(Registro registro);
     }
     public static final class DatoInvalido extends RuntimeException {}
 
@@ -40,7 +43,7 @@ public final class ControlPeso {
         return repositorio.listar(ganaderia, animal);
     }
 
-    public Resultado registrar(UUID ganaderia, UUID animal, UUID actor, UUID sesion, Medicion dato) {
+    private Medicion normalizar(Medicion dato) {
         LocalDate hoy = LocalDate.now(reloj.withZone(ZoneId.of("America/Lima")));
         BigDecimal kilos = dato.kilos();
         if (dato.id() == null || dato.id().version() != 4 || dato.id().variant() != 2
@@ -50,10 +53,23 @@ public final class ControlPeso {
         String notas = dato.observaciones() == null ? "" : dato.observaciones().strip();
         if (notas.codePointCount(0, notas.length()) > 2000 || notas.codePoints()
                 .anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r')) throw new DatoInvalido();
-        Medicion medicion = new Medicion(dato.id(), kilos, dato.fecha(), notas.isEmpty() ? null : notas);
+        return new Medicion(dato.id(), kilos, dato.fecha(), notas.isEmpty() ? null : notas);
+    }
+
+    public Recibo registrar(UUID ganaderia, UUID animal, UUID actor, UUID sesion, Medicion dato) {
+        Medicion medicion = normalizar(dato);
         return unidad.ejecutar(() -> {
             escribir.autorizar(actor, sesion, ganaderia, PermisoGanaderia.ESCRIBIR, reloj.instant());
             return repositorio.registrar(new Registro(medicion, ganaderia, animal, actor, reloj.instant()));
+        });
+    }
+
+    public Optional<Instant> consultarRecibo(UUID ganaderia, UUID animal, UUID actor, UUID sesion, Medicion dato) {
+        Medicion medicion = normalizar(dato);
+        return unidad.ejecutar(() -> {
+            Instant ahora = reloj.instant();
+            escribir.autorizar(actor, sesion, ganaderia, PermisoGanaderia.ESCRIBIR, ahora);
+            return Optional.ofNullable(repositorio.consultarRecibo(new Registro(medicion, ganaderia, animal, actor, ahora)));
         });
     }
 }

@@ -78,7 +78,12 @@ class AsistentePostgresIntegrationTest extends SoporteJwtPostgres {
                 .andExpect(jsonPath("$.texto").value(org.hamcrest.Matchers.containsString("+15 kg del 01/09/2026 al 30/09/2026")))
                 .andExpect(jsonPath("$.fuentes.length()").value(2))
                 .andExpect(jsonPath("$.fuentes[0].fecha").value("2026-09-01"))
-                .andExpect(jsonPath("$.fuentes[1].fecha").value("2026-09-30"));
+                .andExpect(jsonPath("$.fuentes[1].fecha").value("2026-09-30"))
+                .andExpect(jsonPath("$.pesaje.anterior.fecha").value("2026-09-01"))
+                .andExpect(jsonPath("$.pesaje.anterior.kilos").value(120))
+                .andExpect(jsonPath("$.pesaje.ultimo.fecha").value("2026-09-30"))
+                .andExpect(jsonPath("$.pesaje.ultimo.kilos").value(135))
+                .andExpect(jsonPath("$.pesaje.variacionKilos").value(15));
     }
 
     @Test void noLlamaAlMotorSinDatosNiPermisosOConCsrfIncorrecto() throws Exception {

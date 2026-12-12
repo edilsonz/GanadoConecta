@@ -18,13 +18,22 @@ import {
   NOMBRE_BASE_OFFLINE,
 } from './indexedDbOffline'
 
+import { fechaHoyLima } from '../features/ganado/formularioAnimal'
+import type { CifradoOffline } from './cifradoOffline'
+import { abrirRegistro, cifrarReciboCola, conContextoDeCola, CustodiaColaOffline,
+  ErrorCustodiaCola, protegerRegistro, transaccionEscrituraCola, type MaterialCola } from './custodiaColaOffline'
+
 export type AmbitoSanitarioLocal = {
   usuarioId: string
   ganaderiaId: string
 }
 
-export type ClaseOperacionSanitaria = 'VACUNACION' | 'EVENTO_SANITARIO'
-export type SolicitudSanitariaLocal = SolicitudVacunacion | SolicitudEventoSanitario
+export type ClaseOperacionSanitaria = 'VACUNACION' | 'EVENTO_SANITARIO' | 'PESAJE'
+export type SolicitudPesoLocal = {
+  tipo: 'REGISTRAR_PESO'; operationId: string; eventId: string; schemaVersion: 1;
+  kilos: number; fecha: string; observaciones?: string | null;
+}
+export type SolicitudSanitariaLocal = SolicitudVacunacion | SolicitudEventoSanitario | SolicitudPesoLocal
 export type ConfirmacionSanitariaLocal = ResultadoVacunacion | ResultadoEventoSanitario
 
 export type EventoSanitarioPendienteLocal = AmbitoSanitarioLocal & {
@@ -46,6 +55,10 @@ export type EventoSanitarioPendienteLocal = AmbitoSanitarioLocal & {
 type RegistroEventoSanitario = EventoSanitarioPendienteLocal & {
   clave: string
   contextoClave: string
+  archivadaEnLocal?: string
+  formatoProtegido?: 1
+  contenidoProtegido?: CifradoOffline
+  reciboProtegido?: CifradoOffline | null
 }
 
 export class ErrorEventoSanitarioLocal extends Error {
@@ -64,6 +77,7 @@ type OpcionesAlmacen = {
   indexedDB?: IDBFactory
   nombreBase?: string
   ahora?: () => Date
+  formatoHistorico?: true
 }
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -80,6 +94,7 @@ const CLAVES_EVENTO = [
   'operationId', 'eventId', 'schemaVersion', 'tipo', 'fecha', 'descripcion',
   'responsable', 'producto', 'indicaciones', 'observaciones',
 ] as const
+const CLAVES_PESO = ['operationId', 'eventId', 'schemaVersion', 'tipo', 'kilos', 'fecha', 'observaciones'] as const
 const CLAVES_VACUNACION = [
   'operationId', 'eventId', 'schemaVersion', 'nombreVacuna', 'fechaAplicacion',
   'responsable', 'lote', 'observaciones', 'proximaFecha',
@@ -90,11 +105,13 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
   private readonly nombreBase: string
   private readonly ahora: () => Date
   private apertura?: Promise<IDBDatabase>
+  private readonly custodia?: CustodiaColaOffline
 
   constructor(opciones: OpcionesAlmacen = {}) {
     this.factory = opciones.indexedDB ?? globalThis.indexedDB
     this.nombreBase = opciones.nombreBase ?? NOMBRE_BASE_OFFLINE
     this.ahora = opciones.ahora ?? (() => new Date())
+    if (!opciones.formatoHistorico) this.custodia = new CustodiaColaOffline(this.factory, this.nombreBase, () => this.ahora().getTime())
   }
 
   async guardarPendiente(
@@ -106,64 +123,48 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
     validarUuid(animalId)
     const payload = validarPayload(recibido)
     const clase = clasePayload(payload)
+    const material = await this.material(ambito)
+    const instante = this.ahora().toISOString()
+    const nuevo: RegistroEventoSanitario = {
+      ...ambito, clase, animalId, operationId: payload.operationId, eventId: payload.eventId, payload,
+      estado: 'PENDIENTE', ultimoError: null, creadoEnLocal: instante, actualizadoEnLocal: instante,
+      intentos: 0, leaseId: null, leaseHasta: null, confirmacion: null,
+      clave: claveOperacion(ambito, payload.operationId), contextoClave: claveContexto(ambito),
+    }
+    const registro = material ? await protegerRegistro(ALMACEN_EVENTOS_SANITARIOS, nuevo, material.clave) : nuevo
     const db = await this.abrir()
-
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ALMACEN_EVENTOS_SANITARIOS, 'readwrite')
+    const persistido = await new Promise<RegistroEventoSanitario>((resolve, reject) => {
+      const tx = transaccionEscrituraCola(db, ALMACEN_EVENTOS_SANITARIOS, material)
       const almacen = tx.objectStore(ALMACEN_EVENTOS_SANITARIOS)
       let resultado: RegistroEventoSanitario | undefined
       let error: ErrorEventoSanitarioLocal | undefined
       tx.oncomplete = () => error ? reject(error)
-        : resultado ? resolve(exponer(resultado))
+        : resultado ? resolve(resultado)
           : reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
-      tx.onerror = () => reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
       tx.onabort = () => reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
 
-      const consulta = almacen.index(INDICE_EVENTO_SANITARIO_OPERACION)
-        .get(payload.operationId)
-      consulta.onsuccess = () => {
-        const existenteCrudo = consulta.result as RegistroEventoSanitario | undefined
-        if (existenteCrudo) {
-          const existente = normalizar(existenteCrudo)
-          if (existente.usuarioId === ambito.usuarioId
-              && existente.ganaderiaId === ambito.ganaderiaId
-              && existente.animalId === animalId
-              && existente.clase === clase
-              && mismaSolicitud(existente.payload, payload)) {
-            resultado = existente
-          } else {
-            error = new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
-          }
-          return
+      conContextoDeCola(tx, material, this.ahora, () => {
+        const consulta = almacen.index(INDICE_EVENTO_SANITARIO_OPERACION).get(payload.operationId)
+        consulta.onsuccess = () => {
+          const existente = consulta.result as RegistroEventoSanitario | undefined
+          if (existente) {
+            if (existente.clave === registro.clave && existente.animalId === animalId) resultado = existente
+            else error = new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
+          } else almacen.add(registro).onsuccess = () => { resultado = registro }
         }
-        const instante = this.ahora().toISOString()
-        const registro: RegistroEventoSanitario = {
-          ...ambito,
-          clase,
-          animalId,
-          operationId: payload.operationId,
-          eventId: payload.eventId,
-          payload,
-          estado: 'PENDIENTE',
-          ultimoError: null,
-          creadoEnLocal: instante,
-          actualizadoEnLocal: instante,
-          intentos: 0,
-          leaseId: null,
-          leaseHasta: null,
-          confirmacion: null,
-          clave: claveOperacion(ambito, payload.operationId),
-          contextoClave: claveContexto(ambito),
-        }
-        almacen.add(registro).onsuccess = () => { resultado = registro }
-      }
+      })
     })
+    const original = await this.exponerProtegido(persistido, material)
+    if (!mismaSolicitud(original.payload, payload)) throw new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
+    return original
   }
 
   async listarPendientes(
     ambito: AmbitoSanitarioLocal,
   ): Promise<EventoSanitarioPendienteLocal[]> {
     validarAmbito(ambito)
+    const material = await this.custodia?.material(ambito)
+    if (this.custodia && !material) return []
     const db = await this.abrir()
     const tx = db.transaction(ALMACEN_EVENTOS_SANITARIOS, 'readonly')
     const solicitud = tx.objectStore(ALMACEN_EVENTOS_SANITARIOS)
@@ -171,10 +172,11 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
       .getAll(claveContexto(ambito))
     const registros = await resultadoSolicitud<RegistroEventoSanitario[]>(solicitud)
     await completarTransaccion(tx)
-    return registros.map(normalizar)
-      .filter(registro => registro.estado !== 'SINCRONIZADO')
+    const pendientes = registros.filter(registro => registro.estado !== 'SINCRONIZADO' && !registro.archivadaEnLocal)
       .sort((a, b) => a.creadoEnLocal.localeCompare(b.creadoEnLocal))
-      .map(exponer)
+    const visibles = material ? await Promise.all(pendientes.map(r => abrirRegistro(ALMACEN_EVENTOS_SANITARIOS, r, material.clave))) : pendientes
+    if (material && await this.custodia?.material(ambito) !== material) return []
+    return visibles.map(r => exponer(normalizar(r)))
   }
 
   async obtener(
@@ -183,13 +185,15 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
   ): Promise<EventoSanitarioPendienteLocal | null> {
     validarAmbito(ambito)
     validarUuid(operationId)
+    const material = await this.custodia?.material(ambito)
+    if (this.custodia && !material) return null
     const db = await this.abrir()
     const tx = db.transaction(ALMACEN_EVENTOS_SANITARIOS, 'readonly')
     const solicitud = tx.objectStore(ALMACEN_EVENTOS_SANITARIOS)
       .get(claveOperacion(ambito, operationId))
     const registro = await resultadoSolicitud<RegistroEventoSanitario | undefined>(solicitud)
     await completarTransaccion(tx)
-    return registro ? exponer(normalizar(registro)) : null
+    return registro ? this.exponerProtegido(registro, material) : null
   }
 
   async actualizarEstado(
@@ -247,6 +251,10 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
   ): Promise<EventoSanitarioPendienteLocal> {
     validarUuid(leaseId)
     validarConfirmacion(confirmacion, operationId)
+    const material = await this.material(ambito)
+    const original = material ? await this.obtener(ambito, operationId) : null
+    if (material && !original) throw new ErrorCustodiaCola('BLOQUEADA')
+    const recibo = material && original ? await cifrarReciboCola(ALMACEN_EVENTOS_SANITARIOS, original, confirmacion, material) : undefined
     return (await this.mutar(ambito, operationId, registro => {
       validarLease(registro, leaseId)
       if (confirmacion.eventId !== registro.eventId) {
@@ -258,10 +266,10 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
         ultimoError: null,
         leaseId: null,
         leaseHasta: null,
-        confirmacion,
+        ...(registro.formatoProtegido ? { reciboProtegido: recibo } : { confirmacion }),
         actualizadoEnLocal: this.ahora().toISOString(),
       }
-    }))!
+    }, false, material))!
   }
 
   async fallarSincronizacion(
@@ -281,10 +289,40 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
         ultimoError,
         leaseId: null,
         leaseHasta: null,
-        confirmacion: null,
+        ...(registro.formatoProtegido ? { reciboProtegido: null } : { confirmacion: null }),
         actualizadoEnLocal: this.ahora().toISOString(),
       }
     }))!
+  }
+
+  async confirmarReciboExacto(ambito: AmbitoSanitarioLocal, operationId: string, confirmacion: ConfirmacionSanitariaLocal) {
+    validarConfirmacion(confirmacion, operationId)
+    if (confirmacion.resultado !== 'REPROCESADO') throw new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
+    const material = await this.material(ambito)
+    const original = await this.obtener(ambito, operationId)
+    if (!original || original.eventId !== confirmacion.eventId) throw new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
+    const recibo = material ? await cifrarReciboCola(ALMACEN_EVENTOS_SANITARIOS, original, confirmacion, material) : undefined
+    await this.mutar(ambito, operationId, actual => {
+      if (actual.leaseId !== null || actual.archivadaEnLocal || actual.eventId !== confirmacion.eventId
+        || (actual.estado !== 'CONFLICTO' && actual.estado !== 'ERROR_REINTENTABLE')) {
+        throw new ErrorEventoSanitarioLocal('OPERACION_CONFLICTIVA')
+      }
+      return { ...actual, estado: 'SINCRONIZADO', ultimoError: null, leaseId: null, leaseHasta: null,
+        actualizadoEnLocal: this.ahora().toISOString(),
+        ...(actual.formatoProtegido ? { reciboProtegido: recibo } : { confirmacion }) }
+    }, false, material)
+  }
+
+  private async material(ambito: AmbitoSanitarioLocal) {
+    const material = await this.custodia?.material(ambito)
+    if (this.custodia && !material) throw new ErrorCustodiaCola('BLOQUEADA')
+    return material
+  }
+
+  private async exponerProtegido(registro: RegistroEventoSanitario, material?: MaterialCola | null) {
+    const original = material ? await abrirRegistro(ALMACEN_EVENTOS_SANITARIOS, registro, material.clave) : registro
+    if (material && await this.custodia?.material(registro) !== material) throw new ErrorCustodiaCola('BLOQUEADA')
+    return exponer(normalizar(original))
   }
 
   async cerrar(): Promise<void> {
@@ -305,23 +343,27 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
     operationId: string,
     cambio: (registro: RegistroEventoSanitario) => RegistroEventoSanitario | null,
     permiteOcupada = false,
+    materialRecibo?: MaterialCola | null,
   ): Promise<EventoSanitarioPendienteLocal | null> {
     validarAmbito(ambito)
     validarUuid(operationId)
+    const material = await this.material(ambito)
+    if (materialRecibo && materialRecibo !== material) throw new ErrorCustodiaCola('CAMBIO')
     const db = await this.abrir()
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(ALMACEN_EVENTOS_SANITARIOS, 'readwrite')
+    const modificada = await new Promise<RegistroEventoSanitario | null>((resolve, reject) => {
+      const tx = transaccionEscrituraCola(db, ALMACEN_EVENTOS_SANITARIOS, material)
       const almacen = tx.objectStore(ALMACEN_EVENTOS_SANITARIOS)
       let resultado: RegistroEventoSanitario | null | undefined
       let error: unknown
       tx.oncomplete = () => {
         if (error) reject(error)
         else if (resultado === null && permiteOcupada) resolve(null)
-        else if (resultado) resolve(exponer(resultado))
+        else if (resultado) resolve(resultado)
         else reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
       }
       tx.onerror = () => reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
       tx.onabort = () => reject(new ErrorEventoSanitarioLocal('TRANSACCION_FALLIDA'))
+      conContextoDeCola(tx, material, this.ahora, () => {
       const consulta = almacen.get(claveOperacion(ambito, operationId))
       consulta.onsuccess = () => {
         const encontrado = consulta.result as RegistroEventoSanitario | undefined
@@ -330,13 +372,15 @@ export class AlmacenEventosSanitariosPendientesIndexedDb {
           return
         }
         try {
-          resultado = cambio(normalizar(encontrado))
+          resultado = cambio(encontrado.formatoProtegido === 1 ? encontrado : normalizar(encontrado))
           if (resultado) almacen.put(resultado)
         } catch (fallo) {
           error = fallo
         }
       }
+      })
     })
+    return modificada ? this.exponerProtegido(modificada, material) : null
   }
 }
 
@@ -358,9 +402,21 @@ function validarPayload(recibido: SolicitudSanitariaLocal): SolicitudSanitariaLo
   validarUuid(recibido.operationId)
   validarUuid(recibido.eventId)
   if (recibido.schemaVersion !== 1) throw new ErrorEventoSanitarioLocal('DATOS_INVALIDOS')
-  return 'nombreVacuna' in recibido
-    ? validarVacunacion(recibido)
-    : validarEvento(recibido)
+  if ('nombreVacuna' in recibido) return validarVacunacion(recibido)
+  return recibido.tipo === 'REGISTRAR_PESO' ? validarPeso(recibido) : validarEvento(recibido)
+}
+
+function validarPeso(recibido: SolicitudPesoLocal): SolicitudPesoLocal {
+  validarClaves(recibido, CLAVES_PESO)
+  const fecha = new Date(recibido.fecha + 'T00:00:00Z')
+  if (recibido.operationId !== recibido.eventId
+    || !/^\d{1,9}(?:\.\d{1,3})?$/.test(String(recibido.kilos))
+    || typeof recibido.kilos !== 'number' || recibido.kilos <= 0
+    || !FECHA_ISO.test(recibido.fecha) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0,10) !== recibido.fecha
+    || recibido.fecha > fechaHoyLima() || !opcionalesValidos([[recibido.observaciones, 2000]])) {
+    throw new ErrorEventoSanitarioLocal('DATOS_INVALIDOS')
+  }
+  return copiarCanonico(recibido, CLAVES_PESO) as SolicitudPesoLocal
 }
 
 function validarVacunacion(recibido: SolicitudVacunacion): SolicitudVacunacion {
@@ -431,7 +487,8 @@ function textoValido(valor: string, maximo: number, requerido: boolean): boolean
 }
 
 function clasePayload(payload: SolicitudSanitariaLocal): ClaseOperacionSanitaria {
-  return 'nombreVacuna' in payload ? 'VACUNACION' : 'EVENTO_SANITARIO'
+  if ('nombreVacuna' in payload) return 'VACUNACION'
+  return payload.tipo === 'REGISTRAR_PESO' ? 'PESAJE' : 'EVENTO_SANITARIO'
 }
 
 function mismaSolicitud(a: SolicitudSanitariaLocal, b: SolicitudSanitariaLocal): boolean {
@@ -476,7 +533,7 @@ function normalizar(registro: RegistroEventoSanitario): RegistroEventoSanitario 
   const payload = validarPayload(registro.payload)
   return {
     ...registro,
-    clase: registro.clase === 'VACUNACION' || registro.clase === 'EVENTO_SANITARIO'
+    clase: registro.clase === 'VACUNACION' || registro.clase === 'EVENTO_SANITARIO' || registro.clase === 'PESAJE'
       ? registro.clase : clasePayload(payload),
     payload,
     estado: ESTADOS.has(registro.estado) ? registro.estado : 'PENDIENTE',

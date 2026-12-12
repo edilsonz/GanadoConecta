@@ -24,6 +24,7 @@ import {
 } from '../../pwa/pwaActividad'
 import {
   consultarAnimal,
+  consultarReciboAnimal,
   ErrorAnimal,
   listarAnimales,
   registrarAnimal,
@@ -44,14 +45,19 @@ import {
 import type { SesionActiva } from '../cuenta/sesionApi'
 import {
   bloquearAccesoOffline,
+  confirmarReciboAnimalLocal,
   guardarRegistroPendienteAutorizado,
   listarPendientesAutorizados,
-  prepararAccesoOfflineConfirmado,
   requerirRevalidacionOffline,
 } from '../../offline/registroAnimalesOffline'
+import { CentroPreparacionOffline } from './CentroPreparacionOffline'
+import { custodiaCola, observarCustodia } from '../../offline/custodiaColaOffline'
+import { archivarPendienteOffline } from '../../offline/archivarPendienteOffline'
 import type { OperacionPendienteLocal } from '../../offline/operacionesPendientesDb'
 import {
   listarEventosSanitariosPendientesAutorizados,
+  confirmarReciboEventoLocal,
+  consultarReciboEventoLocal,
 } from '../../offline/registroSanidadOffline'
 import type { EventoSanitarioPendienteLocal } from '../../offline/eventosSanitariosPendientesDb'
 import {
@@ -162,6 +168,7 @@ function tituloPendienteSanitario(operacion: EventoSanitarioPendienteLocal) {
   if ('nombreVacuna' in operacion.payload) {
     return `Vacunación: ${operacion.payload.nombreVacuna}`
   }
+  if (operacion.payload.tipo === 'REGISTRAR_PESO') return `Pesaje: ${operacion.payload.kilos} kg`
   const etiquetas = {
     DESPARASITACION: 'Desparasitación',
     TRATAMIENTO_SANITARIO: 'Tratamiento sanitario',
@@ -245,7 +252,12 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   const [revisionSanidadLocal, setRevisionSanidadLocal] = useState(0)
   const [modoSinConexion, setModoSinConexion] = useState(false)
   const [offlinePreparado, setOfflinePreparado] = useState(false)
+  const [pendientesBloqueados, setPendientesBloqueados] = useState(0)
   const [sincronizando, setSincronizando] = useState(false)
+  const [ultimaConfirmacion, setUltimaConfirmacion] = useState<string>()
+  const archivoEnCurso = useRef(false)
+  const [descarte, setDescarte] = useState<{ operationId: string; tipo: 'animal' | 'sanidad' }>()
+  const [revisionConflicto, setRevisionConflicto] = useState<{ id: string; descripcion: string }>()
   const [sincronizacionAutomaticaActiva, setSincronizacionAutomaticaActiva] = useState(false)
   const [estadoSincronizacionAutomatica, setEstadoSincronizacionAutomatica] =
     useState<EstadoSincronizacionAutomatica>(estadoAutomaticoInicial)
@@ -396,18 +408,56 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     return { ...resultado, sanitarias: sanidad.operaciones }
   }
 
-  async function prepararOffline() {
+  function prepararOffline() {
     if (!acceso || acceso.rol === 'LECTOR') return
-    try {
-      await prepararAccesoOfflineConfirmado(sesion.usuarioId, acceso)
-      await cargarPendientesLocales()
-      setOfflinePreparado(true)
-      setMensaje('Este usuario y ganadería quedaron preparados en este dispositivo por un máximo de 168 horas.')
-    } catch {
-      setOfflinePreparado(false)
-      setMensaje('No pudimos preparar el almacenamiento offline de este dispositivo.')
-    }
+    setAlta(null)
+    setMensaje('En «Preparar consulta sin conexión» selecciona las fichas y configura o introduce la frase local.')
+    requestAnimationFrame(() => {
+      const destino = document.getElementById('preparar-copia-offline')
+      destino?.scrollIntoView?.({ block: 'start' })
+      destino?.querySelector('button')?.focus()
+    })
   }
+
+  useEffect(() => {
+    let activo = true
+    const ambito = { usuarioId: sesion.usuarioId, ganaderiaId: ganaderia.id }
+    setOfflinePreparado(false)
+    setPendientesBloqueados(0)
+    const revisar = async (cargar = true) => {
+      try {
+        const [material, estado] = await Promise.all([custodiaCola.material(ambito), custodiaCola.estado(ambito)])
+        if (!activo) return
+        setOfflinePreparado(Boolean(material))
+        setPendientesBloqueados(material ? 0 : estado.pendientes)
+        if (!material) {
+          setPendientesLocales([])
+          setPendientesSanitarios([])
+          return
+        }
+        if (!cargar) return
+        const [animales, sanidad] = await Promise.all([
+          listarPendientesAutorizados(ambito), listarEventosSanitariosPendientesAutorizados(ambito),
+        ])
+        if (!activo || await custodiaCola.material(ambito) !== material) return
+        setPendientesLocales(animales.operaciones)
+        setPendientesSanitarios(sanidad.operaciones)
+      } catch {
+        if (activo) setOfflinePreparado(false)
+      }
+    }
+    const dejar = observarCustodia(() => { void revisar() })
+    void revisar(false)
+    const revisarVigencia = window.setInterval(() => {
+      void custodiaCola.material(ambito).catch(() => undefined)
+    }, 5000)
+    return () => {
+      activo = false
+      dejar()
+      window.clearInterval(revisarVigencia)
+      custodiaCola.bloquear(ambito)
+    }
+  }, [ganaderia.id, sesion.usuarioId])
 
   async function procesarResultadoSincronizacion(
     resultado: ResultadoSincronizacionManual,
@@ -428,6 +478,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     const pendientes = await cargarPendientesLocales()
     setRevisionSanidadLocal(actual => actual + 1)
     if (resultado.confirmadasRemotamente > 0) {
+      setUltimaConfirmacion(new Date().toISOString())
       try {
         await cargarPrimeraPagina()
       } catch (error) {
@@ -514,6 +565,8 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     setModoSinConexion(false)
     setOfflinePreparado(false)
     setSincronizando(false)
+    setUltimaConfirmacion(undefined)
+    setRevisionConflicto(undefined)
     setActualizandoLista(false)
     controladorAutomatico.current?.desactivar()
     setSincronizacionAutomaticaActiva(false)
@@ -532,10 +585,9 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
         setAcceso(contexto)
         try {
           const existente = await cargarPendientesLocales()
-          if (existente.contexto) {
-            await prepararAccesoOfflineConfirmado(sesion.usuarioId, contexto)
-            if (activo) await cargarPendientesLocales()
-            if (activo) setOfflinePreparado(true)
+          if (contexto.rol === 'LECTOR' && existente.contexto && existente.contexto.rol !== 'LECTOR') {
+            await bloquearAccesoOffline(ambitoLocal)
+            if (activo) { setPendientesLocales([]); setPendientesSanitarios([]) }
           }
         } catch {
           if (activo) setMensaje('El acceso online funciona, pero el almacenamiento offline no está disponible en este dispositivo.')
@@ -562,7 +614,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
             try {
               const local = await cargarPendientesLocales()
               if (!activo) return
-              if (local.autorizacion === 'AUTORIZADA_ESCRITURA' && local.contexto) {
+              if ((local.autorizacion === 'AUTORIZADA_ESCRITURA' || local.autorizacion === 'SOLO_LECTURA') && local.contexto) {
                 setAcceso({
                   ganaderiaId: local.contexto.ganaderiaId,
                   rol: local.contexto.rol,
@@ -571,8 +623,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                 })
                 setModoSinConexion(true)
                 setEstadoListado('ERROR')
-                setOfflinePreparado(true)
-                setMensaje('Sin conexión. Trabajas con la autorización local vigente; los registros quedarán pendientes de sincronización.')
+                setMensaje('Sin conexión. Desbloquea la copia local para consultar o preparar registros provisionales.')
               } else {
                 setMensaje(mensajesAutorizacionOffline[local.autorizacion])
               }
@@ -713,10 +764,10 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       setModoSinConexion(false)
       try {
         const existente = await cargarPendientesLocales()
-        if (existente.contexto) {
-          await prepararAccesoOfflineConfirmado(sesion.usuarioId, contexto)
-          await cargarPendientesLocales()
-          setOfflinePreparado(true)
+        if (contexto.rol === 'LECTOR' && existente.contexto && existente.contexto.rol !== 'LECTOR') {
+          await bloquearAccesoOffline(ambitoLocal)
+          setPendientesLocales([])
+          setPendientesSanitarios([])
         }
       } catch {
         setMensaje('El listado online se actualizó, pero el almacenamiento offline no está disponible.')
@@ -789,9 +840,9 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   const camposBloqueados = enviando || Boolean(pendienteIncierto)
   // IndexedDB excluye SINCRONIZADO. Una operación no resuelta debe seguir
   // visible aunque el animal ya aparezca en GET: puede faltar guardar el recibo.
-  const pendientesVisibles = pendientesLocales
+  const pendientesVisibles = offlinePreparado ? pendientesLocales : []
   const recuperablesVisibles = pendientesVisibles.filter(esOperacionRecuperable)
-  const sanitariasVisibles = pendientesSanitarios
+  const sanitariasVisibles = offlinePreparado ? pendientesSanitarios : []
   const sanitariasRecuperablesVisibles = sanitariasVisibles.filter(esOperacionRecuperable)
   const totalPendientesVisibles = pendientesVisibles.length + sanitariasVisibles.length
   const totalRecuperablesVisibles = recuperablesVisibles.length
@@ -917,6 +968,11 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       setAlta('individual')
       return
     }
+    if (enGanado && accion.formulario === 'automatic-sync-title' && (alta || detalleAbierto)) {
+      setAlta(null)
+      volverListado()
+      return
+    }
     if (accion.animalId && accion.animalId !== fichaId) {
       if (objetivoFicha.current !== accion.turno) {
         objetivoFicha.current = accion.turno
@@ -931,8 +987,10 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     if (panel) panel.open = true
     accionAtendida.current = accion.turno
     objetivo.scrollIntoView({ block: 'start' })
-    objetivo.querySelector<HTMLElement>('select:not(:disabled), input:not(:disabled), textarea:not(:disabled)')?.focus({ preventScroll: true })
-  }, [accion, acceso, fichaId, cargandoFicha, vista, enGanado, puedeRegistrar, alta])
+    const foco = objetivo.matches('[tabindex]') ? objetivo
+      : objetivo.querySelector<HTMLElement>('select:not(:disabled), input:not(:disabled), textarea:not(:disabled)')
+    foco?.focus({ preventScroll: true })
+  }, [accion, acceso, fichaId, cargandoFicha, vista, enGanado, puedeRegistrar, alta, detalleAbierto])
 
   useEffect(() => {
     if (!alta || !enGanado || !puedeRegistrar) return
@@ -942,6 +1000,24 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     const foco = destino?.querySelector<HTMLElement>('summary') ?? destino
     foco?.focus({ preventScroll: true })
   }, [alta, enGanado, puedeRegistrar])
+
+  async function confirmarDescarte() {
+    if (!descarte || !puedeRegistrar || archivoEnCurso.current) return
+    archivoEnCurso.current = true
+    const ambito = ambitoActual.current
+    try {
+      const archivada = await archivarPendienteOffline(ambito, descarte.operationId, descarte.tipo)
+      if (ambitoActual.current.usuarioId !== ambito.usuarioId || ambitoActual.current.ganaderiaId !== ambito.ganaderiaId) return
+      setDescarte(undefined)
+      setMensaje(archivada ? 'Operación retirada de la cola activa de este dispositivo. No se modificó el servidor.'
+        : 'La operación ya no puede retirarse. Comprueba el acceso o el estado actual.')
+      await cargarPendientesLocales()
+    } catch {
+      setMensaje('No se pudo retirar la operación. El original se conserva.')
+    } finally {
+      archivoEnCurso.current = false
+    }
+  }
 
   function cerrarAlta() {
     setAlta(null)
@@ -971,15 +1047,20 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
 
       {mensaje && <div className="form-notice animals-notice" role="status">{mensaje}</div>}
       <div className={enGanado ? 'animals-stage animals-stage-ganado' : 'animals-stage'}
-        data-flujo={enGanado && alta && puedeRegistrar ? 'alta' : detalleAbierto ? 'ficha' : 'lista'}>
+        data-flujo={enGanado && alta && puedeRegistrar ? 'alta' : detalleAbierto ? 'ficha' : 'lista'}
+        data-offline={navegadorSinConexion || modoSinConexion}>
       {cargando ? (
         <p className="animals-loading" role="status">Verificando acceso y consultando animales…</p>
       ) : !acceso ? (
         <div className="animals-empty"><p>No hay acceso vigente para mostrar esta ganadería.</p></div>
       ) : (
-        <div className={enGanado ? 'animals-layout' : 'animals-browser'} hidden={!verListado}>
+        <div className={enGanado ? 'animals-layout' : 'animals-browser'} hidden={!verListado && !navegadorSinConexion && !modoSinConexion}>
           <div className="animals-list-column" aria-busy={actualizandoLista}>
-            <div className="animals-list-heading">
+            {enGanado && <CentroPreparacionOffline key={sesion.usuarioId + ':' + ganaderia.id}
+              usuarioId={sesion.usuarioId} ganaderiaId={ganaderia.id} ganaderiaNombre={ganaderia.nombre} accessToken={sesion.accessToken}
+              sinConexion={navegadorSinConexion || modoSinConexion} filtros={filtrosVigentes.current}
+              onSesionInvalida={onSesionInvalida} onAccesoPerdido={() => aplicarFallo(new ErrorAnimal('permiso'))}/>}
+            {!navegadorSinConexion && <><div className="animals-list-heading">
               <h4>Animales registrados</h4>
               {estadoListado === 'LISTO' && <span className="gc-cantidad-animal">{animales.length}{cursor ? ' cargados' : ' en total'}</span>}
               <button className="button button-outline" type="button"
@@ -995,7 +1076,9 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                   : 'No se confirmó si existen animales. Pulsa «Actualizar» para volver a intentarlo.'}</p>
               </div>
             )}
-            {!navegadorSinConexion && !modoSinConexion && <form className="ficha-filtros" onSubmit={consultarFiltros}>
+            </>}
+            {!(navegadorSinConexion || modoSinConexion) && <>
+            <form className="ficha-filtros" onSubmit={consultarFiltros}>
               <label className="form-field">Buscar por nombre, arete o raza
                 <input type="search" maxLength={100} value={filtros.buscar ?? ''} onChange={e => setFiltros({ ...filtros, buscar: e.target.value })} />
               </label>
@@ -1023,7 +1106,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                 </div>
               </details>
               <button className="button button-outline" type="submit" disabled={actualizandoLista || cargandoMas}>Aplicar filtros</button>
-            </form>}
+            </form>
             {estadoListado === 'LISTO' && animales.length === 0 ? (
               <div className="animals-empty"><p>{filtrosAplicados ? "Ningún animal coincide con los filtros." : "Aún no hay animales registrados en esta ganadería."}</p></div>
             ) : animales.length > 0 && (
@@ -1057,14 +1140,25 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                 {cargandoMas ? 'Cargando…' : 'Cargar más'}
               </button>
             )}
+            </>}
             <section className="automatic-sync" aria-labelledby="automatic-sync-title" hidden={!enGanado}>
               <div>
-                <h4 id="automatic-sync-title">Sincronización automática</h4>
-                <p>En primer plano, al recuperar conexión. El servidor vuelve a validar sesión y permisos.</p>
+                <h4 id="automatic-sync-title" tabIndex={-1}>Centro de sincronización</h4>
+                <p>{navegadorSinConexion || modoSinConexion ? 'Sin conexión' : 'Con conexión'} · {totalPendientesVisibles} pendientes.
+                  {ultimaConfirmacion && ' Última confirmación: ' + new Date(ultimaConfirmacion).toLocaleString('es-PE', { timeZone: 'America/Lima' }) + '.'}</p>
+                {totalPendientesVisibles > 0 && <ul className="gc-sincronizacion-estados" aria-label="Estados de la cola">
+                  {Object.entries(etiquetasEstadoPendiente).map(([estado, etiqueta]) => {
+                    const total = pendientesVisibles.filter(item => item.estado === estado).length
+                      + sanitariasVisibles.filter(item => item.estado === estado).length
+                    return total > 0 && <li key={estado}><strong>{total}</strong> {etiqueta.toLocaleLowerCase('es-PE')}</li>
+                  })}
+                </ul>}
+                {pendientesBloqueados > 0 && <p role="status">{pendientesBloqueados} pendientes protegidos u ocultos. Desbloquea la cola con tu frase local.</p>}
+                <p>Desactivar el envío automático pausa nuevos envíos. Una solicitud que ya salió puede haber sido aplicada.</p>
               </div>
               <label className="automatic-sync-toggle">
                 <input type="checkbox" checked={sincronizacionAutomaticaActiva}
-                  disabled={!puedeRegistrar}
+                  disabled={!puedeRegistrar || !offlinePreparado}
                   onChange={event => cambiarSincronizacionAutomatica(event.target.checked)} />
                 Sincronización automática al recuperar conexión
               </label>
@@ -1096,6 +1190,13 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                   )}
                 </div>
                 <p id="local-pending-help">Los datos e identificadores originales permanecen en este dispositivo. {totalRecuperablesVisibles} {totalRecuperablesVisibles === 1 ? 'operación recuperable puede' : 'operaciones recuperables pueden'} reenviarse con el botón o mediante sincronización automática.</p>
+                {descarte && puedeRegistrar && <section className="form-notice" aria-label="Confirmación de descarte local">
+                  <p>¿Retirar este registro de la cola activa? Se conserva el original local. Esta acción no revierte un envío que el servidor pueda haber aplicado.</p>
+                  <div className="gc-copia-acciones">
+                    <button type="button" className="button button-primary" onClick={() => void confirmarDescarte()}>Confirmar descarte local</button>
+                    <button type="button" className="button button-outline" onClick={() => setDescarte(undefined)}>Conservar pendiente</button>
+                  </div>
+                </section>}
                 <div className="local-pending-list">
                   {pendientesVisibles.map(operacion => (
                     <article className="local-pending-item" key={operacion.operationId}>
@@ -1105,8 +1206,51 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                           || (operacion.payload.sexo === 'HEMBRA' ? 'Hembra sin nombre' : 'Macho sin nombre')}</strong>
                         <small>{operacion.payload.sexo === 'HEMBRA' ? 'Hembra' : 'Macho'}</small>
                         <small className="local-pending-reason">{detalleEstadoPendiente(operacion)}</small>
+                        {operacion.estado === 'CONFLICTO' && <button type="button" className="button button-outline"
+                          disabled={navegadorSinConexion || modoSinConexion}
+                          onClick={async () => {
+                            setRevisionConflicto({ id: operacion.operationId, descripcion: 'Consultando registro remoto…' })
+                            try {
+                              const remoto = await consultarAnimal(ganaderia.id, operacion.animalId, sesion.accessToken)
+                              setRevisionConflicto(actual => actual?.id === operacion.operationId
+                                ? { ...actual, descripcion: `Ficha remota: ${tituloAnimal(remoto)} · versión ${remoto.version}.` } : actual)
+                            } catch (error) {
+                              const problema = fallo(error)
+                              if (ambitoActual.current.usuarioId === sesion.usuarioId && ambitoActual.current.ganaderiaId === ganaderia.id
+                                && (problema.tipo === 'permiso' || problema.tipo === 'sesion')) aplicarFallo(problema)
+                              setRevisionConflicto(actual => actual?.id === operacion.operationId
+                                ? { ...actual, descripcion: 'No fue posible confirmar la ficha remota.' } : actual)
+                            }
+                          }}>Consultar ficha del conflicto</button>}
+                        {(operacion.estado === 'CONFLICTO' || operacion.estado === 'ERROR_REINTENTABLE') && offlinePreparado
+                          && <button type="button" className="button button-outline" disabled={navegadorSinConexion || modoSinConexion}
+                            onClick={async () => {
+                              const ambito = ambitoActual.current
+                              try {
+                                const recibo = await consultarReciboAnimal(ganaderia.id, operacion.payload, sesion.accessToken)
+                                if (ambitoActual.current.usuarioId !== ambito.usuarioId || ambitoActual.current.ganaderiaId !== ambito.ganaderiaId) return
+                                if (!recibo) {
+                                  setMensaje('El servidor no tiene un recibo exacto para esta operación. El original se conserva.')
+                                  return
+                                }
+                                await confirmarReciboAnimalLocal(ambito, recibo)
+                                if (ambitoActual.current.usuarioId !== ambito.usuarioId || ambitoActual.current.ganaderiaId !== ambito.ganaderiaId) return
+                                setMensaje('El servidor confirmó el recibo exacto. La operación quedó conciliada.')
+                                await cargarPendientesLocales()
+                              } catch (error) {
+                                if (ambitoActual.current.usuarioId !== ambito.usuarioId || ambitoActual.current.ganaderiaId !== ambito.ganaderiaId) return
+                                aplicarFallo(fallo(error))
+                                setMensaje('No fue posible conciliar. El sobre original se conserva.')
+                              }
+                            }}>Comprobar recibo exacto</button>}
+                        {revisionConflicto?.id === operacion.operationId && !(navegadorSinConexion || modoSinConexion)
+                          && <span role="status">{revisionConflicto.descripcion} El pendiente se conserva bloqueado. Una ficha remota por sí sola no confirma esta operación.</span>}
                       </span>
                       <footer>
+                        {puedeRegistrar && (operacion.estado === 'CONFLICTO'
+                          || (operacion.estado === 'RECHAZADO' && operacion.ultimoError === 'VALIDACION'))
+                          && <button type="button" className="button button-outline"
+                            onClick={() => setDescarte({ operationId: operacion.operationId, tipo: 'animal' })}>Descartar copia local</button>}
                         <b>{etiquetasEstadoPendiente[operacion.estado]}</b>
                         <small>{operacion.intentos} {operacion.intentos === 1 ? 'intento' : 'intentos'}</small>
                       </footer>
@@ -1116,10 +1260,34 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                     <article className="local-pending-item" key={operacion.operationId}>
                       <span>
                         <strong>{tituloPendienteSanitario(operacion)}</strong>
-                        <small>Registro sanitario · ficha del animal</small>
+                        <small>{operacion.clase === 'PESAJE' ? 'Medición provisional' : 'Registro sanitario · ficha del animal'}</small>
+                        {(operacion.estado === 'CONFLICTO' || operacion.estado === 'ERROR_REINTENTABLE')
+                          && offlinePreparado && <button type="button" className="button button-outline"
+                            disabled={navegadorSinConexion || modoSinConexion}
+                            onClick={async () => {
+                              try {
+                                const recibo = await consultarReciboEventoLocal(operacion, sesion.accessToken)
+                                if (ambitoActual.current.usuarioId !== operacion.usuarioId
+                                  || ambitoActual.current.ganaderiaId !== operacion.ganaderiaId) return
+                                if (!recibo) {
+                                  setMensaje('No existe un recibo exacto para esta operación. El original se conserva.')
+                                  return
+                                }
+                                await confirmarReciboEventoLocal(ambitoLocal, recibo)
+                                setMensaje('Operación conciliada con el recibo exacto del servidor.')
+                                await cargarPendientesLocales()
+                              } catch (error) {
+                                aplicarFallo(fallo(error))
+                                setMensaje('No fue posible comprobar el recibo exacto. El original se conserva.')
+                              }
+                            }}>Comprobar recibo exacto</button>}
                         <small className="local-pending-reason">{detalleEstadoPendiente(operacion)}</small>
                       </span>
                       <footer>
+                        {puedeRegistrar && (operacion.estado === 'CONFLICTO'
+                          || (operacion.estado === 'RECHAZADO' && operacion.ultimoError === 'VALIDACION'))
+                          && <button type="button" className="button button-outline"
+                            onClick={() => setDescarte({ operationId: operacion.operationId, tipo: 'sanidad' })}>Descartar copia local</button>}
                         <b>{etiquetasEstadoPendiente[operacion.estado]}</b>
                         <small>{operacion.intentos} {operacion.intentos === 1 ? 'intento' : 'intentos'}</small>
                       </footer>
@@ -1133,7 +1301,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
         </div>
       )}
 
-      {(cargandoFicha || ficha) && (
+      {!navegadorSinConexion && !modoSinConexion && (cargandoFicha || ficha) && (
         <div className="animal-detail" id="ficha-animal-activa" hidden={enGanado ? Boolean(alta && puedeRegistrar) : !seccionFicha}>
           {cargandoFicha ? <p role="status">Consultando ficha…</p> : ficha && (
             <>
