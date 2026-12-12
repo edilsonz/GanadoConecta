@@ -1,7 +1,7 @@
 import { codigoError, leerJson, obtenerTokenCsrf } from '../../features/cuenta/authApi'
 
 export class ErrorSolicitudPrivada extends Error {
-  constructor(readonly estado: number) { super('La solicitud privada no se completó') }
+  constructor(readonly estado: number, readonly codigo?: string) { super('La solicitud privada no se completó') }
 }
 
 export async function solicitudPrivada<T>(ruta: string, token: string,
@@ -20,7 +20,7 @@ export async function solicitudPrivada<T>(ruta: string, token: string,
     if (respuesta.ok) return cuerpo as T
     if (intento === 0 && metodo !== 'GET' && respuesta.status === 403
         && codigoError(cuerpo) === 'CSRF_INVALIDO') continue
-    throw new ErrorSolicitudPrivada(respuesta.status)
+    throw new ErrorSolicitudPrivada(respuesta.status, codigoError(cuerpo))
   }
   throw new ErrorSolicitudPrivada(403)
 }

@@ -334,10 +334,14 @@ public final class GestionCuenta {
     }
 
     public String pruebaReautenticacion(Cuenta usuario, UUID sesion, String proposito) {
+        return pruebaReautenticacion(usuario, sesion, proposito, politica.reautenticacion());
+    }
+
+    String pruebaReautenticacion(Cuenta usuario, UUID sesion, String proposito, Duration duracion) {
         Instant ahora = reloj.instant();
         String secreto = secretos.aleatorio();
         cuentas.guardarPrueba(new Prueba(UUID.randomUUID(), usuario.id(), REAUTENTICAR,
-                secretos.huella(secreto), usuario.version(), proposito, sesion, ahora.plus(politica.reautenticacion())), ahora);
+                secretos.huella(secreto), usuario.version(), proposito, sesion, ahora.plus(duracion)), ahora);
         return secreto;
     }
 

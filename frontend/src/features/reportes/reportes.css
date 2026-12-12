@@ -34,3 +34,27 @@
 @container (max-width: 23rem) {
   .reporte-filtros { grid-template-columns: minmax(0,1fr); }
 }
+
+.reporte-alcance { display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem 1rem; border-left:3px solid #166534; padding:.65rem .85rem; margin-block:1rem; background:#edf5ef; overflow-wrap:anywhere; }
+.reporte-alcance p { flex-basis:100%; margin:0; color:#74480a; }
+.reporte-nota { color:var(--texto-secundario); font-size:.9rem; }
+.reporte-barras { --barra:#166534; min-width:0; }
+.reporte-barras.sanidad { --barra:#c13b50; }
+.reporte-barras.agenda { --barra:#a3650e; }
+.reporte-barras h4 { margin-block:.7rem .45rem; }
+.reporte-barras ul { display:grid; gap:.7rem; padding:0; margin:0; list-style:none; }
+.reporte-barras li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.2rem .6rem; align-items:baseline; overflow-wrap:anywhere; }
+.reporte-barra { grid-column:1/-1; height:.48rem; background:#e7ede8; border-radius:99px; overflow:hidden; }
+.reporte-barra i { display:block; height:100%; border-radius:inherit; background:var(--barra); }
+.reporte-tabla { margin-top:.8rem; }
+.reporte-tabla summary { cursor:pointer; min-height:38px; align-content:center; }
+.reporte-tarjeta, .reporte-pesos { min-width:0; overflow-wrap:anywhere; }
+.reporte-tarjeta .workspace-table { width:100%; table-layout:fixed; }
+.reporte-tarjeta .workspace-table :is(th,td) { padding:.45rem; }
+.reporte-indicadores { grid-template-columns:repeat(auto-fit,minmax(min(100%,7.8rem),1fr)); gap:.45rem; }
+.reporte-indicadores div { padding:.65rem; }
+@container (max-width: 36rem) {
+  .reporte-indicadores { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .reporte-indicadores dt { font-size:.8rem; }
+  .reporte-filtros input { min-width:0; }
+}

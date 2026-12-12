@@ -67,3 +67,12 @@ Flyway V26 habilita versiones positivas en `ganado.animal` y mantiene las versio
 El QR codifica HTTPS más el UUID opaco del animal. La resolución consulta membresía vigente. La etiqueta local funciona desde los dispositivos con acceso al origen configurado.
 
 El refinamiento visual de SPEC-14 conserva V26 y los DTO existentes. El dato de identificación elegido para imprimir una etiqueta se conserva en memoria mientras el diálogo permanece abierto. No pasa al almacenamiento ni al contenido del QR.
+
+
+## Extensiones de la Etapa 5
+
+- **V27.** `sanidad.actividad_agenda` conserva identidad, participantes y estado clínico. Admite versiones consecutivas y cancelación auditada con fecha y actor, mutuamente excluyente de la finalización. `sanidad.preferencia_recordatorio` asocia una anticipación de 0 a 30 días a cada usuario y ganadería.
+- **V28.** `identidad.auditoria_ciclo_cuenta` registra acciones administrativas, actor, cuenta afectada, motivo y fecha. Se conserva la bitácora de consultas previa. La suspensión usa el estado inactivo existente y revoca las sesiones.
+- Los documentos exportados son proyecciones bajo demanda. No se guardan en PostgreSQL, Redis, IndexedDB, Service Worker ni volúmenes de fotografías. La pantalla y la descarga comparten filtros y reglas de agregación. Una modificación concurrente de los datos puede reflejarse en una descarga posterior.
+- El refinamiento conserva V27 y V28. La auditoría administrativa identifica al actor y a la cuenta afectada con sus UUID y resuelve sus correos actuales al consultar. La suspensión conserva titularidad, membresías, invitaciones, pendientes e historiales. Los anuncios mantienen su estado de publicación y se gestionan con el permiso independiente de moderación.
+- El cierre de seguridad reutiliza `identidad.prueba_cuenta` con finalidad `REAUTENTICAR`. El registro conserva la huella, el actor, la versión de seguridad, la sesión y el ámbito estable de la mutación. Las acciones de cuenta incluyen la huella del motivo normalizado. El consumo se confirma junto con la mutación y su auditoría. V1–V28 permanecen sin cambios.

@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react'
+import { AccionesCuenta, HistorialAdministrativo } from './GestionCuentas'
 import { ModeracionPanel } from '../catalogo/ModeracionPanel'
 import { ErrorSolicitudPrivada } from '../../shared/api/solicitudPrivada'
 import { consultarEstadisticasPlataforma, listarUsuarios,
   type EstadisticasPlataforma, type FiltrosUsuarios, type PaginaUsuarios } from './administracionApi'
 import './administracion.css'
 
+const secciones = { resumen: 'Resumen', usuarios: 'Usuarios', moderacion: 'Moderación', auditoria: 'Auditoría' } as const
+type Seccion = keyof typeof secciones
 const inicial: FiltrosUsuarios = { buscar: '', estado: '' }
 const fechaAlta = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'America/Lima' })
 
 export function AdministracionPanel({ token, onSesionInvalida, onPermisoPerdido }: {
   token: string; onSesionInvalida: () => void; onPermisoPerdido: () => void
 }) {
+  const [seccion, setSeccion] = useState<Seccion>('resumen')
+  const [puedeModerar, setPuedeModerar] = useState(false)
   const [filtro, setFiltro] = useState(inicial)
   const [consulta, setConsulta] = useState(inicial)
   const [pagina, setPagina] = useState<PaginaUsuarios>()
   const [estadisticas, setEstadisticas] = useState<EstadisticasPlataforma>()
   const [retorno, setRetorno] = useState<(string | undefined)[]>([])
+  const [mensajeAccion, setMensajeAccion] = useState('')
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    if (seccion !== 'usuarios') return
     let vigente = true
     setPagina(undefined)
     setError('')
@@ -33,7 +40,7 @@ export function AdministracionPanel({ token, onSesionInvalida, onPermisoPerdido 
         ? 'Busca por UUID o correo completo.' : 'No se pudo consultar la lista de cuentas.')
     })
     return () => { vigente = false }
-  }, [consulta, token, revision, onSesionInvalida, onPermisoPerdido])
+  }, [consulta, token, revision, onSesionInvalida, onPermisoPerdido, seccion])
 
   const [errorEstadisticas, setErrorEstadisticas] = useState(false)
   useEffect(() => {
@@ -53,18 +60,28 @@ export function AdministracionPanel({ token, onSesionInvalida, onPermisoPerdido 
 
   return (
     <section className="project-section administracion" id="administracion" aria-labelledby="titulo-administracion">
-      <h1 id="titulo-administracion">Administración</h1>
-      <section className="admin-stats" aria-label="Estadísticas de plataforma">
+      <header className="admin-encabezado">
+        <div><p>Plataforma</p><h1 id="titulo-administracion">Administración</h1></div>
+        <a href="#mis-ganaderias" className="button button-outline">Volver a mi espacio</a>
+      </header>
+      <nav className="admin-nav" aria-label="Secciones de administración">
+        {(Object.keys(secciones) as Seccion[]).filter(s => s !== 'moderacion' || puedeModerar)
+          .map(s => <button className="button button-outline" key={s} type="button" aria-current={s === seccion ? 'page' : undefined}
+            onClick={() => setSeccion(s)}>{secciones[s]}</button>)}
+      </nav>
+      {mensajeAccion && <p role="status">{mensajeAccion}</p>}
+      {seccion === 'resumen' && <section className="admin-stats" aria-label="Estadísticas de plataforma">
         {estadisticas ? <dl className="administracion-indicadores workspace-metrics">
           <div><dt>Cuentas totales</dt><dd>{estadisticas.cuentas}</dd></div>
           <div><dt>Cuentas activas</dt><dd>{estadisticas.cuentasActivas}</dd></div>
+          <div><dt>Cuentas inactivas</dt><dd>{estadisticas.cuentas - estadisticas.cuentasActivas}</dd></div>
           <div><dt>Ganaderías totales</dt><dd>{estadisticas.ganaderias}</dd></div>
           <div><dt>Ganaderías activas</dt><dd>{estadisticas.ganaderiasActivas}</dd></div>
         </dl> : errorEstadisticas ? <p role="alert">No se pudieron cargar las estadísticas.</p>
           : <p role="status">Cargando estadísticas…</p>}
-      </section>
+      </section>}
 
-      <section className="workspace-card admin-directory" aria-labelledby="admin-directory-title">
+      {seccion === 'usuarios' && <section className="workspace-card admin-directory" aria-labelledby="admin-directory-title">
       <h2 id="admin-directory-title">Cuentas de usuario</h2>
       <form className="administracion-filtros" onSubmit={e => {
         e.preventDefault()
@@ -89,7 +106,10 @@ export function AdministracionPanel({ token, onSesionInvalida, onPermisoPerdido 
         {pagina.items.map(u => <li key={u.id}>
           <div><strong>{u.correo}</strong><small>{u.id}</small></div>
           <span className="access-badge">{u.estado === 'ACTIVO' ? 'Activa' : 'Inactiva'}</span>
-          <span>Alta: {fechaAlta.format(new Date(u.creadoEn))}</span>
+          <div><span>Alta: {fechaAlta.format(new Date(u.creadoEn))}</span>
+            <small>{u.administrador ? 'Administración de plataforma' : 'Cuenta de usuario'}</small></div>
+          <AccionesCuenta usuario={u} token={token} onSesionInvalida={onSesionInvalida} onPermisoPerdido={onPermisoPerdido}
+            actualizar={() => { setMensajeAccion('Acción aplicada y registrada.'); setRevision(n => n + 1) }} />
         </li>)}
       </ul> : <p>No se encontraron cuentas.</p>) : !error && <p role="status">Consultando cuentas…</p>}
       <div className="catalog-actions">
@@ -100,8 +120,13 @@ export function AdministracionPanel({ token, onSesionInvalida, onPermisoPerdido 
           Siguiente
         </button>}
       </div>
-      </section>
-      <ModeracionPanel token={token} onSesionInvalida={onSesionInvalida} />
+      </section>}
+      {seccion === 'auditoria' && <HistorialAdministrativo token={token} revision={revision}
+        onSesionInvalida={onSesionInvalida} onPermisoPerdido={onPermisoPerdido} />}
+      <div hidden={seccion !== 'moderacion'}>
+        <ModeracionPanel token={token} onSesionInvalida={onSesionInvalida} onAcceso={setPuedeModerar} />
+      </div>
+      {seccion === 'moderacion' && !puedeModerar && <p role="status">El permiso de moderación no está vigente.</p>}
     </section>
   )
 }

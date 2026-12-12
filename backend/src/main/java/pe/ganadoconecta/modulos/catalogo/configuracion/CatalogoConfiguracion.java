@@ -15,13 +15,15 @@ import pe.ganadoconecta.modulos.catalogo.aplicacion.CatalogoAnuncios.CachePublic
 import pe.ganadoconecta.modulos.catalogo.aplicacion.ModeracionCatalogo;
 import pe.ganadoconecta.modulos.ganado.aplicacion.UnidadDeTrabajo;
 import pe.ganadoconecta.modulos.identidad.aplicacion.AutorizarAccesoGanaderiaTransaccional;
+import pe.ganadoconecta.modulos.identidad.aplicacion.ReautenticacionAdministrativa;
 
 @Configuration(proxyBeanMethods=false)
 @Profile("postgres")
 class CatalogoConfiguracion {
     @Bean ModeracionCatalogo moderacionCatalogo(UnidadDeTrabajo unidad,JdbcTemplate jdbc,Clock reloj,
+            ReautenticacionAdministrativa reautenticacion,
             @Value("${GANADOCONECTA_REPORTES_PRUEBA_AUTENTICADA:false}") boolean recepcion) {
-        return new ModeracionCatalogo(unidad,new ModeracionPostgres(jdbc),reloj,recepcion);
+        return new ModeracionCatalogo(unidad,new ModeracionPostgres(jdbc),reloj,recepcion,reautenticacion);
     }
     @Bean CatalogoAnuncios catalogoAnuncios(UnidadDeTrabajo unidad, AutorizarAccesoGanaderiaTransaccional auth,
             JdbcTemplate jdbc, Clock reloj, @Value("${GANADOCONECTA_FOTOS_DIRECTORIO:}") String ruta,

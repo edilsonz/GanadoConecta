@@ -23,6 +23,7 @@ describe('Acceso familiar', () => {
       metodo === 'POST' ? { codigo: 'b'.repeat(43) } : { integrantes: [], invitaciones: [] })
     render(<AccesoFamiliarPanel ganaderiaId="g" token="jwt-sintético" onSesionInvalida={vi.fn()} />)
     expect(await screen.findByText('No hay integrantes registrados.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Invitaciones' }))
     expect(screen.queryByRole('option', { name: 'Propietario' })).toBeNull()
     fireEvent.change(screen.getByLabelText('Correo del familiar'), { target: { value: 'familiar@ejemplo.invalid' } })
     fireEvent.click(screen.getByRole('button', { name: 'Generar invitación' }))

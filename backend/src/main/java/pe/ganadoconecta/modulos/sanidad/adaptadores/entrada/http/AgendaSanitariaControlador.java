@@ -19,13 +19,15 @@ public class AgendaSanitariaControlador {
     private final ConsultarAgendaSanitaria consultar;
     private final CompletarActividadSanitaria completar;
     private final Clock reloj;
+    private final GestionarPlanificacion planificacion;
 
     public AgendaSanitariaControlador(ProgramarActividadSanitaria programar,
-            ConsultarAgendaSanitaria consultar, CompletarActividadSanitaria completar, Clock reloj) {
+            ConsultarAgendaSanitaria consultar, CompletarActividadSanitaria completar, Clock reloj, GestionarPlanificacion planificacion) {
         this.programar = programar;
         this.consultar = consultar;
         this.completar = completar;
         this.reloj = reloj;
+        this.planificacion = planificacion;
     }
 
     @PostMapping ResponseEntity<Respuesta> crear(@PathVariable UUID ganaderiaId, @RequestBody Solicitud b,
@@ -39,13 +41,15 @@ public class AgendaSanitariaControlador {
 
     @GetMapping ResponseEntity<List<Respuesta>> listar(@PathVariable UUID ganaderiaId,
             @RequestParam(required=false) UUID animalId, @RequestParam(required=false) String tipo,
-            @RequestParam(required=false) String estado, @RequestParam MultiValueMap<String,String> parametros,
+            @RequestParam(required=false) String estado, @RequestParam(required=false) LocalDate desde,
+            @RequestParam(required=false) LocalDate hasta, @RequestParam(required=false) Integer limite,
+            @RequestParam MultiValueMap<String,String> parametros,
             @AuthenticationPrincipal IdentidadAutenticada i) {
-        if (!Set.of("animalId","tipo","estado").containsAll(parametros.keySet())
+        if (!Set.of("animalId","tipo","estado","desde","hasta","limite").containsAll(parametros.keySet())
                 || parametros.values().stream().anyMatch(v -> v.size()!=1)) throw new SolicitudSanitariaInvalidaException();
         var actividades = consultar.ejecutar(i.usuarioId(), ganaderiaId, animalId,
                 tipo == null ? null : convertir(TipoActividadSanitaria.class, tipo, "tipo"),
-                estado == null ? null : convertir(EstadoActividadSanitaria.class, estado, "estado"));
+                estado == null ? null : convertir(EstadoActividadSanitaria.class, estado, "estado"), desde, hasta, limite);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(actividades.stream().map(this::respuesta).toList());
     }
 
@@ -56,6 +60,37 @@ public class AgendaSanitariaControlador {
         var actividad = completar.ejecutar(i.usuarioId(), i.sesionId(), ganaderiaId, actividadId, confirmacion);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(respuesta(actividad));
     }
+
+    @PostMapping("/{actividadId}/cambio")
+    ResponseEntity<Respuesta> cambiar(@PathVariable UUID ganaderiaId, @PathVariable UUID actividadId,
+            @RequestBody CambioActividad cambio, @RequestParam MultiValueMap<String,String> parametros,
+            @AuthenticationPrincipal IdentidadAutenticada i) {
+        sinParametros(parametros);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(respuesta(
+                planificacion.cambiar(i.usuarioId(), i.sesionId(), ganaderiaId, actividadId, cambio)));
+    }
+
+    @GetMapping("/recordatorio")
+    ResponseEntity<Preferencia> recordatorio(@PathVariable UUID ganaderiaId,
+            @RequestParam MultiValueMap<String,String> parametros, @AuthenticationPrincipal IdentidadAutenticada i) {
+        sinParametros(parametros);
+        return preferencia(i, ganaderiaId, null);
+    }
+
+    @PostMapping("/recordatorio")
+    ResponseEntity<Preferencia> guardarRecordatorio(@PathVariable UUID ganaderiaId, @RequestBody Preferencia datos,
+            @RequestParam MultiValueMap<String,String> parametros, @AuthenticationPrincipal IdentidadAutenticada i) {
+        sinParametros(parametros);
+        if (datos.dias() == null) throw new DatoSanitarioInvalidoException("dias");
+        return preferencia(i, ganaderiaId, datos.dias());
+    }
+
+    private ResponseEntity<Preferencia> preferencia(IdentidadAutenticada i, UUID g, Integer dias) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                new Preferencia(planificacion.recordatorio(i.usuarioId(), i.sesionId(), g, dias)));
+    }
+
+    record Preferencia(Integer dias) {}
 
     private Respuesta respuesta(ActividadSanitaria a) {
         LocalDate hoy = LocalDate.now(reloj.withZone(ZoneId.of("America/Lima")));

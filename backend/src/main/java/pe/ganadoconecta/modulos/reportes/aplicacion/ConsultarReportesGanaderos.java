@@ -21,10 +21,15 @@ public final class ConsultarReportesGanaderos {
             long noConfirmadas, long indeterminadas, long partos, long crias) {}
     public record Medicion(UUID id, LocalDate fecha, BigDecimal kilos, BigDecimal variacion) {}
     public record Peso(long total, Medicion ultimo, List<Medicion> mediciones) {}
-    public record Reporte(Sanidad sanidad, Reproduccion reproduccion, Peso peso) {}
+    public record Inventario(long total, long activos, long vendidos, List<EventosPorTipo> categorias) {}
+    public record Actividades(long total, long campanas, List<EventosPorTipo> estados,
+            List<EventosPorTipo> estadosCampanas) {}
+    public record Reporte(Sanidad sanidad, Reproduccion reproduccion, Peso peso, Inventario inventario,
+            Actividades actividades, String ganaderia, String animal) {}
     public record AnimalConPeso(UUID animalId, String nombre, String areteFrente) {}
     public record Resumen(long totalBovinos, long activos, long vendidos, List<EventosPorTipo> categorias,
-            boolean tieneSanidad, AnimalConPeso animalConPeso) {}
+            boolean tieneSanidad, AnimalConPeso animalConPeso, long actividadesAbiertas,
+            long actividadesPrioritarias, long campanasAbiertas) {}
 
     public interface Repositorio {
         Optional<Reporte> consultar(UUID ganaderia, UUID animal, Periodo periodo);

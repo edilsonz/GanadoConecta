@@ -17,3 +17,17 @@ En la base aislada, sustituye el marcador por el UUID sintético registrado.
 INSERT INTO identidad.permiso_administracion (usuario_id, habilitado)
 VALUES ('UUID_DE_CUENTA_SINTETICA', true);
 ```
+
+
+## Incremento de la Etapa 5
+
+- [x] Añadir suspensión, reactivación, alta y revocación del permiso administrativo con auditoría.
+- [x] Comprobar revocación de sesiones, permisos separados y protección transaccional del último administrador activo en PostgreSQL. Chrome HTTPS verificó suspensión, reactivación y consulta del historial.
+- [ ] Verificar dispositivos físicos y accesibilidad con tecnología asistiva durante la validación externa.
+
+### Cierre de seguridad
+
+- [x] Verificar contraseña local, emitir una prueba de cinco minutos y consumirla en la mutación autorizada. Se conserva la confirmación de la cuenta, el motivo y la auditoría. El retiro de un anuncio exige el permiso independiente de moderación y una prueba vinculada al reporte.
+- [x] 33 pruebas Java dirigidas aprobadas, incluyendo integración con PostgreSQL aislado y OpenAPI. Comprueban contraseña correcta e incorrecta, prueba ausente, vencida, usada, de otra cuenta, sesión, acción, objetivo o motivo, y pérdida del permiso después de emitirla. Cubren suspensión, revocación de sesiones, reactivación, membresías preservadas, protección concurrente del último administrador y bloqueo de la cuenta sintética sin contraseña local.
+- [x] Chrome HTTPS, dos grupos con cuentas sintéticas. Se verificaron la suspensión con contraseña incorrecta y correcta, la revocación de la sesión anterior, la reactivación, el historial y el rechazo de acceso a los reportes privados. Se comprobó el retiro por API desde Chrome con recepción pública desactivada y un reporte sintético precargado. Vitest aprobó los cinco casos dirigidos, incluido el diálogo de moderación con una bandeja habilitada de ensayo. TypeScript, build PWA y la validación de los contratos OpenAPI en vivo y versionado terminaron correctamente.
+- [ ] El flujo privilegiado de una cuenta solo Google requiere configurar primero una contraseña local mediante SPEC-13. El cierre no empleó cuentas Google reales.

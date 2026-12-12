@@ -43,15 +43,27 @@ public final class ModeracionPostgres implements Repositorio {
 
     @Override public List<Reporte> bandeja() {
         return jdbc.query("""
-                SELECT r.id,r.anuncio_id,a.titulo,a.estado,r.motivo,r.estado,r.recibido_en,r.revisado_en
+                SELECT r.id,r.anuncio_id,a.titulo,a.estado,r.motivo,r.estado,r.recibido_en,r.revisado_en,r.revisado_por
                 FROM catalogo.reporte r JOIN catalogo.anuncio a ON a.id=r.anuncio_id
                 ORDER BY (r.estado='PENDIENTE') DESC,r.recibido_en DESC,r.id DESC LIMIT 100
                 """,(rs,n)->{
             var revisado=rs.getObject(8,OffsetDateTime.class);
             return new Reporte(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3),
                     rs.getString(4),rs.getString(5),rs.getString(6),
-                    rs.getObject(7,OffsetDateTime.class).toInstant(),revisado==null?null:revisado.toInstant());
+                    rs.getObject(7,OffsetDateTime.class).toInstant(),revisado==null?null:revisado.toInstant(),rs.getObject(9,UUID.class));
         });
+    }
+
+    @Override public List<Anuncio> anuncios(EstadoAnuncio estado, UUID cursor, int limite) {
+        String filtro = estado == null ? null : estado.name();
+        return jdbc.query("""
+                SELECT id, titulo, estado, actualizado_en FROM catalogo.anuncio
+                WHERE (CAST(? AS VARCHAR) IS NULL OR estado=?)
+                  AND (CAST(? AS UUID) IS NULL OR id>?)
+                ORDER BY id LIMIT ?
+                """, (r,n) -> new Anuncio(r.getObject(1,UUID.class), r.getString(2),
+                EstadoAnuncio.valueOf(r.getString(3)), r.getObject(4,OffsetDateTime.class).toInstant()),
+                filtro,filtro,cursor,cursor,limite);
     }
 
     @Override public void revisar(UUID reporte,UUID actor,Decision decision,Instant ahora) {

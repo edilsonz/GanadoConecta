@@ -68,3 +68,8 @@ El refinamiento visual de la Etapa 3 conserva el contrato HTTP del catálogo.
 Se validaron el documento JSON registrado y los endpoints de documentación de Spring.
 
 El refinamiento UX de SPEC-14 conserva rutas, respuestas, cuerpos y controles de acceso. La copia Spring y el documento servido por Swagger se validaron durante el cierre. Los criterios del árbol privado, edición, galería y QR están en [SPEC-14](../../../specs/SPEC-14-gestion-ganadera-avanzada/spec.md).
+
+
+## Extensiones de la Etapa 5
+
+La documentación en vivo incluye cambios de agenda, preferencias de avisos, exportaciones binarias privadas, ciclo de cuentas e inventario de moderación. En la revisión aislada con `-Etapa 5 -ApiDocs`, Spring sirve el contrato en `http://127.0.0.1:18098/v3/api-docs`. La aplicación exige HTTPS en Vite y HTTP solo en el backend de loopback. El contrato también describe la emisión de autorizaciones breves de SPEC-10 y SPEC-09, las mutaciones que las consumen y la cabecera `Retry-After`.

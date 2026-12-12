@@ -214,6 +214,9 @@ class OpenApiConfiguracion {
                 respuesta.content(switch (clave) {
                     case "CatalogoControlador.foto", "GestionFichaControlador.imagen" -> cuerpo("image/jpeg", new BinarySchema());
                     case "GestionFichaControlador.codigoQr" -> cuerpo("image/png", new BinarySchema());
+                    case "ReportesControlador.descargar" -> cuerpo("application/pdf", new BinarySchema())
+                            .addMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    new MediaType().schema(new BinarySchema()));
                     default -> exito;
                 });
             } else if (estado.startsWith("4") || estado.startsWith("5")) {
@@ -243,7 +246,8 @@ class OpenApiConfiguracion {
             if ("201".equals(estado) && "GoogleControlador.confirmar".equals(clave)) {
                 respuesta.description("Alta Google creada, pendiente de verificación por correo. Sin cuerpo.").content(null);
             }
-            if ("429".equals(estado) && "Identidad y sesiones".equals(contrato.modulo())) {
+            if ("429".equals(estado) && ("Identidad y sesiones".equals(contrato.modulo())
+                    || clave.endsWith(".reautenticar"))) {
                 respuesta.addHeaderObject("Retry-After", new Header().schema(new IntegerSchema().minimum(java.math.BigDecimal.ONE))
                         .description("Segundos hasta el siguiente intento cuando se conoce la ventana aplicable."));
             }

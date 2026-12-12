@@ -16,9 +16,11 @@ import pe.ganadoconecta.modulos.identidad.dominio.CorreoElectronico;
 
 public final class AccesoFamiliar {
     public enum Rol { EDITOR, LECTOR }
-    public record Integrante(UUID usuarioId, String correo, String rol, String estado) {}
+    public record Integrante(UUID usuarioId, String correo, String rol, String estado, Instant incorporadoEn) {}
     public record Invitacion(UUID id, String correo, String rol, String estado, Instant venceEn) {}
-    public record Resumen(List<Integrante> integrantes, List<Invitacion> invitaciones) {}
+    public record Cambio(long id, UUID usuarioId, UUID actorId, Instant fecha, String rolAnterior,
+            String estadoAnterior, String rolNuevo, String estadoNuevo) {}
+    public record Resumen(List<Integrante> integrantes, List<Invitacion> invitaciones, List<Cambio> historial) {}
     public record Emitida(String codigo) {
         @Override public String toString() { return "Emitida[PROTEGIDA]"; }
     }

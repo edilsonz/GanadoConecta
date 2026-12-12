@@ -142,3 +142,8 @@ formato de operaciones y resolución de conflictos están pendientes de SPEC.
 Los recordatorios programados no dependen de IA. ADR-09 conserva análisis
 diferidos y notificaciones mediante tareas persistentes; el modo de respuesta,
 tiempos de espera y ejecución del asistente quedan por especificar.
+
+
+## Aplicación de ADR en la Etapa 5
+
+ADR-04 y ADR-07 se aplican al ciclo de cuentas con auditoría y revocación de sesiones en una sola transacción y serialización de mutaciones que puedan retirar al último administrador activo. ADR-06 mantiene la generación de PDF y Excel en un adaptador del monolito. Los avisos internos se calculan a partir del calendario y una preferencia personal, sin activar los canales externos de ADR-09. ADR-11 y ADR-12 mantienen las exportaciones fuera de Redis, del Service Worker y de IndexedDB. La propuesta de transferencia permanece en SPEC-04, sujeta a aprobación.

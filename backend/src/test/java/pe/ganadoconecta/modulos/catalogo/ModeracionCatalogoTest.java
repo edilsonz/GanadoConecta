@@ -15,7 +15,8 @@ class ModeracionCatalogoTest {
     @Test void recepcionDeshabilitadaNoAccedeAInfraestructura() {
         var repo=mock(ModeracionCatalogo.Repositorio.class);
         var unidad=mock(UnidadDeTrabajo.class);
-        var caso=new ModeracionCatalogo(unidad,repo,Clock.systemUTC(),false);
+        var caso=new ModeracionCatalogo(unidad,repo,Clock.systemUTC(),false,
+                mock(pe.ganadoconecta.modulos.identidad.aplicacion.ReautenticacionAdministrativa.class));
         assertThat(caso.recepcionExperimental()).isFalse();
         assertThatThrownBy(() -> caso.reportar(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),"Prueba sintética"))
                 .isInstanceOf(Fallo.class);

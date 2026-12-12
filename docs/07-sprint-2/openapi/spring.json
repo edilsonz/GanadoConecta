@@ -485,7 +485,7 @@
           "Moderación"
         ],
         "summary": "Revisar reporte",
-        "description": "Registra una decisión de revisión auditada. La retirada elimina la disponibilidad pública del anuncio. Permiso activo de moderación de catálogo, independiente de administración.",
+        "description": "Registra una decisión auditada. RETIRADO exige una autorización reciente para ese reporte y elimina la disponibilidad pública del anuncio. Permiso activo de moderación de catálogo, independiente de administración.",
         "operationId": "ModeracionControlador_revisar",
         "parameters": [
           {
@@ -576,7 +576,7 @@
           "Acceso familiar"
         ],
         "summary": "Aceptar invitación",
-        "description": "Solo la cuenta destinataria puede aceptar un código vigente. Sesión de usuario vigente.",
+        "description": "Solo la cuenta destinataria puede aceptar un código vigente. Con verificación operativa se exige que el correo esté verificado. Sesión de usuario vigente.",
         "operationId": "AccesoFamiliarControlador_aceptar",
         "parameters": [
           {
@@ -3853,7 +3853,7 @@
           "Sanidad y calendario"
         ],
         "summary": "Listar calendario",
-        "description": "Filtros opcionales por animal, tipo y estado. La fecha de negocio se evalúa en America/Lima. Membresía activa de propietario, editor o lector de la ganadería.",
+        "description": "Filtros por animal, tipo, estado y fechas inclusivas desde/hasta (máximo 366 días). Límite opcional entre 1 y 100. Fechas visibles en America/Lima. Membresía activa de propietario, editor o lector de la ganadería.",
         "operationId": "AgendaSanitariaControlador_listar",
         "parameters": [
           {
@@ -3889,6 +3889,33 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -8505,6 +8532,1099 @@
           }
         ]
       }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/agenda-sanitaria/{actividadId}/cambio": {
+      "post": {
+        "tags": [
+          "Sanidad y calendario"
+        ],
+        "summary": "Editar o cancelar actividad",
+        "description": "Una actividad pendiente requiere la versión leída. Cancela sin registrar atenciones, o cambia fecha, descripción y observaciones. Membresía activa de propietario o editor de la ganadería.",
+        "operationId": "AgendaSanitariaControlador_cambiar",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "actividadId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.aplicacion.CambioActividad"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.AgendaSanitariaControlador.Respuesta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "404": {
+            "description": "Recurso no disponible en el ámbito solicitado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado, unicidad, versión o idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/agenda-sanitaria/recordatorio": {
+      "get": {
+        "tags": [
+          "Sanidad y calendario"
+        ],
+        "summary": "Consultar anticipación personal",
+        "description": "Devuelve días de anticipo para el miembro vigente en esta ganadería. El valor inicial es cero. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "AgendaSanitariaControlador_recordatorio",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.AgendaSanitariaControlador.Preferencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Sanidad y calendario"
+        ],
+        "summary": "Guardar anticipación personal",
+        "description": "Guarda de 0 a 30 días para la sesión solicitante y ganadería. Los avisos son internos. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "AgendaSanitariaControlador_guardarRecordatorio",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.AgendaSanitariaControlador.Preferencia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.AgendaSanitariaControlador.Preferencia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "422": {
+            "description": "Datos que incumplen una regla del recurso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensajeSeguro": {
+                      "type": "string"
+                    },
+                    "erroresPorCampo": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "correlacionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/administracion/usuarios/{usuarioId}/acciones": {
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Aplicar acción a una cuenta",
+        "description": "Exige una autorización reciente vinculada a la acción y su motivo. Audita el cambio, revoca sesiones al suspender y protege al último administrador activo. Permiso activo de administración de plataforma, independiente de moderación.",
+        "operationId": "AdministracionControlador_cambiar",
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.adaptadores.entrada.http.AdministracionControlador.CambioAutorizado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Operación correcta sin cuerpo."
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "409": {
+            "description": "Conflicto de estado, unicidad, versión o idempotencia."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/moderacion/anuncios": {
+      "get": {
+        "tags": [
+          "Moderación"
+        ],
+        "summary": "Consultar anuncios por estado",
+        "description": "Lista identificador, título, estado y fecha de actualización. Se admite filtro de estado y cursor. Permiso activo de moderación de catálogo, independiente de administración.",
+        "operationId": "ModeracionControlador_anuncios",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BORRADOR",
+                "PUBLICADO",
+                "PAUSADO",
+                "RETIRADO",
+                "CERRADO_VENTA"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor opaco emitido en la página anterior.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.ModeracionCatalogo.Inventario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/reportes/resumen": {
+      "get": {
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Consultar resumen del productor",
+        "description": "Cuenta bovinos y categorías de la ganadería autorizada y verifica registros para el inicio. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "ReportesControlador_resumen",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Resumen"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ganaderias/{ganaderiaId}/reportes/exportaciones/{formato}": {
+      "get": {
+        "tags": [
+          "Reportes"
+        ],
+        "summary": "Descargar reporte privado",
+        "description": "Exporta PDF o XLSX con los mismos filtros inclusivos. Requiere membresía vigente y devuelve un adjunto sin caché. Membresía activa de propietario, editor o lector de la ganadería.",
+        "operationId": "ReportesControlador_descargar",
+        "parameters": [
+          {
+            "name": "ganaderiaId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "animalId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/administracion/acciones": {
+      "get": {
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Consultar historial administrativo",
+        "description": "Consulta las últimas acciones auditadas. Usa antesDe para consultar la página anterior. Permiso activo de administración de plataforma, independiente de moderación.",
+        "operationId": "AdministracionControlador_historial",
+        "parameters": [
+          {
+            "name": "antesDe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.aplicacion.ConsultarAdministracion.AccionAplicada"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": []
+          }
+        ]
+      }
+    },
+    "/api/v1/administracion/usuarios/{usuarioId}/acciones/reautenticacion": {
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Autorizar una acción sobre una cuenta",
+        "description": "Verifica la contraseña local y emite una autorización de cinco minutos y un solo uso vinculada a la sesión, la cuenta objetivo, la acción y el motivo. Permiso activo de administración de plataforma, independiente de moderación.",
+        "operationId": "AdministracionControlador_reautenticar",
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.adaptadores.entrada.http.AdministracionControlador.SolicitudReautenticacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.aplicacion.ReautenticacionAdministrativa.Autorizacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "429": {
+            "description": "Límite de solicitudes o capacidad de procesamiento alcanzado.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta el siguiente intento cuando se conoce la ventana aplicable.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
+    },
+    "/api/v1/moderacion/reportes/{id}/revision/reautenticacion": {
+      "post": {
+        "tags": [
+          "Moderación"
+        ],
+        "summary": "Autorizar el retiro de un anuncio",
+        "description": "Verifica la contraseña local y emite una autorización de cinco minutos y un solo uso para retirar mediante ese reporte. Permiso activo de moderación de catálogo, independiente de administración.",
+        "operationId": "ModeracionControlador_reautenticar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identificador o clave dentro del ámbito indicado por la ruta.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "description": "Token de GET /api/v1/auth/csrf, asociado a la cookie del mismo navegador.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Debe corresponder al origen configurado. Si falta Origin, se valida el encabezado Referer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.adaptadores.entrada.http.ModeracionControlador.SolicitudReautenticacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta o reenvío confirmado, cuando aplica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.aplicacion.ReautenticacionAdministrativa.Autorizacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Formato, parámetros o cuerpo de la solicitud inválidos."
+          },
+          "401": {
+            "description": "Credenciales, token o sesión ausentes o inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDeSeguridad"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente o solicitud rechazada por CSRF/origen. Los filtros de seguridad devuelven codigo y mensaje. El cuerpo de rechazos generados por los controladores depende del módulo."
+          },
+          "413": {
+            "description": "El cuerpo supera el tamaño aceptado."
+          },
+          "415": {
+            "description": "Formato del cuerpo no admitido."
+          },
+          "429": {
+            "description": "Límite de solicitudes o capacidad de procesamiento alcanzado.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta el siguiente intento cuando se conoce la ventana aplicable.",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio o dependencia temporalmente no disponible."
+          }
+        },
+        "security": [
+          {
+            "sesionJWT": [],
+            "cookieCSRF": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -9398,6 +10518,10 @@
           "revisadoEn": {
             "type": "string",
             "format": "date-time"
+          },
+          "revisadoPor": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -9416,6 +10540,10 @@
           },
           "estado": {
             "type": "string"
+          },
+          "incorporadoEn": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -9454,6 +10582,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.aplicacion.AccesoFamiliar.Invitacion"
+            }
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.identidad.aplicacion.AccesoFamiliar.Cambio"
             }
           }
         }
@@ -9532,6 +10666,18 @@
           },
           "peso": {
             "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Peso"
+          },
+          "inventario": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Inventario"
+          },
+          "actividades": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Actividades"
+          },
+          "ganaderia": {
+            "type": "string"
+          },
+          "animal": {
+            "type": "string"
           }
         }
       },
@@ -10125,6 +11271,9 @@
           "creadoEn": {
             "type": "string",
             "format": "date-time"
+          },
+          "administrador": {
+            "type": "boolean"
           }
         }
       },
@@ -10325,6 +11474,330 @@
           "animalId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.sanidad.aplicacion.CambioActividad": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fechaPrevista": {
+            "type": "string",
+            "format": "date"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "observaciones": {
+            "type": "string"
+          },
+          "cancelar": {
+            "type": "boolean"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.sanidad.adaptadores.entrada.http.AgendaSanitariaControlador.Preferencia": {
+        "type": "object",
+        "properties": {
+          "dias": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.aplicacion.ConsultarAdministracion.Cambio": {
+        "type": "object",
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "SUSPENDER",
+              "REACTIVAR",
+              "CONCEDER_ADMIN",
+              "REVOCAR_ADMIN"
+            ]
+          },
+          "motivo": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.catalogo.aplicacion.ModeracionCatalogo.Inventario": {
+        "type": "object",
+        "properties": {
+          "anuncios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.catalogo.aplicacion.ModeracionCatalogo.Anuncio"
+            }
+          },
+          "siguienteCursor": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reportesHabilitados": {
+            "type": "boolean"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.catalogo.aplicacion.ModeracionCatalogo.Anuncio": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "BORRADOR",
+              "PUBLICADO",
+              "PAUSADO",
+              "RETIRADO",
+              "CERRADO_VENTA"
+            ]
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.aplicacion.AccesoFamiliar.Cambio": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usuarioId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rolAnterior": {
+            "type": "string"
+          },
+          "estadoAnterior": {
+            "type": "string"
+          },
+          "rolNuevo": {
+            "type": "string"
+          },
+          "estadoNuevo": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Inventario": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "activos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vendidos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.EventosPorTipo"
+            }
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Actividades": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "campanas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "estados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.EventosPorTipo"
+            }
+          },
+          "estadosCampanas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.EventosPorTipo"
+            }
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Resumen": {
+        "type": "object",
+        "properties": {
+          "totalBovinos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "activos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vendidos": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categorias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.EventosPorTipo"
+            }
+          },
+          "tieneSanidad": {
+            "type": "boolean"
+          },
+          "animalConPeso": {
+            "$ref": "#/components/schemas/pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.AnimalConPeso"
+          },
+          "actividadesAbiertas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "actividadesPrioritarias": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "campanasAbiertas": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.AnimalConPeso": {
+        "type": "object",
+        "properties": {
+          "animalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "areteFrente": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.aplicacion.ConsultarAdministracion.AccionAplicada": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "usuarioId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accion": {
+            "type": "string",
+            "enum": [
+              "SUSPENDER",
+              "REACTIVAR",
+              "CONCEDER_ADMIN",
+              "REVOCAR_ADMIN"
+            ]
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "aplicadoEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorCorreo": {
+            "type": "string"
+          },
+          "usuarioCorreo": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.adaptadores.entrada.http.AdministracionControlador.CambioAutorizado": {
+        "type": "object",
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "SUSPENDER",
+              "REACTIVAR",
+              "CONCEDER_ADMIN",
+              "REVOCAR_ADMIN"
+            ]
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "autorizacion": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.adaptadores.entrada.http.AdministracionControlador.SolicitudReautenticacion": {
+        "type": "object",
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "SUSPENDER",
+              "REACTIVAR",
+              "CONCEDER_ADMIN",
+              "REVOCAR_ADMIN"
+            ]
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "contrasenaActual": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.identidad.aplicacion.ReautenticacionAdministrativa.Autorizacion": {
+        "type": "object",
+        "properties": {
+          "autorizacion": {
+            "type": "string"
+          }
+        }
+      },
+      "pe.ganadoconecta.modulos.catalogo.adaptadores.entrada.http.ModeracionControlador.SolicitudReautenticacion": {
+        "type": "object",
+        "properties": {
+          "contrasenaActual": {
+            "type": "string"
           }
         }
       }
