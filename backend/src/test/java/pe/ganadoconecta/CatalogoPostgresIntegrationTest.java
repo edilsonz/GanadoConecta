@@ -47,6 +47,7 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired TokensAcceso tokens;
+    @Autowired pe.ganadoconecta.modulos.identidad.aplicacion.CodificadorContrasena codificador;
     @Autowired PlatformTransactionManager transacciones;
     UUID g = UUID.randomUUID(), animal = UUID.randomUUID(), usuario = UUID.randomUUID();
     String jwt;
@@ -160,7 +161,18 @@ class CatalogoPostgresIntegrationTest extends SoporteJwtPostgres {
         mvc.perform(get(bandeja).header("Authorization",jwt)).andExpectAll(status().isOk(),
                 jsonPath("$[0].motivo").value("Reporte sintético de prueba"),
                 jsonPath("$[0].animalId").doesNotExist(),jsonPath("$[0].reportadoPor").doesNotExist());
-        enviar(post(bandeja+"/"+reporte+"/revision"),Map.of("decision","RETIRADO")).andExpect(status().isNoContent());
+        String revision = bandeja + "/" + reporte + "/revision";
+        String clave = "Clave sintética de moderación " + UUID.randomUUID();
+        jdbc.update("UPDATE identidad.usuario SET password_hash=? WHERE id=?", codificador.codificar(clave), usuario);
+        enviar(post(revision),Map.of("decision","RETIRADO")).andExpect(status().isForbidden());
+        var autorizada = enviar(post(revision + "/reautenticacion"), Map.of("contrasenaActual", clave))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String prueba = json.readTree(autorizada.getContentAsByteArray()).required("autorizacion").asText();
+        jdbc.update("UPDATE identidad.permiso_moderacion SET habilitado=false WHERE usuario_id=?",usuario);
+        enviar(post(revision),Map.of("decision","RETIRADO","autorizacion",prueba)).andExpect(status().isForbidden());
+        jdbc.update("UPDATE identidad.permiso_moderacion SET habilitado=true WHERE usuario_id=?",usuario);
+        enviar(post(revision),Map.of("decision","RETIRADO","autorizacion",prueba)).andExpect(status().isNoContent());
+        enviar(post(revision),Map.of("decision","RETIRADO","autorizacion",prueba)).andExpect(status().isForbidden());
         mvc.perform(get(PUBLICO)).andExpect(jsonPath("$.items.length()").value(0));
         assertThat(jdbc.queryForObject("SELECT revisado_por FROM catalogo.reporte WHERE id=?",UUID.class,reporte))
                 .isEqualTo(usuario);

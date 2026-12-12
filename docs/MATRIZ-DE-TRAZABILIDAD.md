@@ -19,11 +19,11 @@ los escenarios EC01–EC13 con decisiones, pruebas y resultados.
 | RF04 | HU04, HU23 | ACT01 | [SPEC-02](../specs/SPEC-02-seguimiento-sanitario/tasks.md) y [SPEC-07](../specs/SPEC-07-calendario-campanas/tasks.md). Baño individual en interfaz pendiente. |
 | RF05 | HU05, HU19 | ACT01 | [SPEC-03](../specs/SPEC-03-reproduccion-partos-genealogia/tasks.md). Cálculo automático de parto pendiente. |
 | RF06 | HU06 | ACT01 | [SPEC-05](../specs/SPEC-05-historial-peso/tasks.md). Otros indicadores pendientes. |
-| RF07 | HU07 | ACT01 | [SPEC-07](../specs/SPEC-07-calendario-campanas/tasks.md). Calendario y avisos en pantalla; entrega externa pendiente. |
+| RF07 | HU07 | ACT01 | [SPEC-07](../specs/SPEC-07-calendario-campanas/tasks.md). Calendario mensual, semanal y agenda; avisos internos configurables. Entrega externa pendiente. |
 | RF08 | HU08, HU20 | ACT01 | [SPEC-12](../specs/SPEC-12-analisis-alertas-asistente/tasks.md). Análisis descriptivo de registros confirmados, con procedencia y fechas. Inferencia mediante modelo pendiente. |
 | RF09 | HU09 | ACT01 | [SPEC-12](../specs/SPEC-12-analisis-alertas-asistente/tasks.md). Avisos internos de hoy y vencidos a partir de la agenda. Criterios por tendencias pendientes. |
-| RF10 | HU10 | ACT01 | [SPEC-11](../specs/SPEC-11-reportes-ganaderos/tasks.md). Reportes sanitarios, reproductivos y de peso por ganadería con autorización y fechas inclusivas. |
-| RF11 | HU11 | ACT03 | [SPEC-10](../specs/SPEC-10-administracion-usuarios/tasks.md). Consultas administrativas, estadísticas y auditoría. Acciones sobre cuentas pendientes de aprobación. |
+| RF10 | HU10 | ACT01 | [SPEC-11](../specs/SPEC-11-reportes-ganaderos/tasks.md). Reportes sanitarios, reproductivos, de peso y de actividades. Inventario y exportaciones privadas con los mismos filtros. |
+| RF11 | HU11 | ACT03 | [SPEC-10](../specs/SPEC-10-administracion-usuarios/tasks.md). Consultas, estadísticas, cambios de estado y permiso administrativo auditados. Protección del último administrador activo. |
 | RF12 | HU12 | ACT01 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Gestión privada, vista previa y almacenamiento local de fotos. |
 | RF13 | HU13 | ACT02 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Búsqueda, filtros y paginación públicos, PDP, galería, favoritos y comparación (CA08-05–09). Cierre visual con tabla por atributos, vistas adaptables y foco en diálogos. |
 | RF14 | HU14 | ACT01 | [SPEC-08](../specs/SPEC-08-catalogo-anuncios/tasks.md). Publicar, pausar y retirar. |
@@ -35,3 +35,8 @@ los escenarios EC01–EC13 con decisiones, pruebas y resultados.
 | RF20 | HU21 | ACT01 | [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md) y [SPEC-06](../specs/SPEC-06-alta-masiva/tasks.md). |
 | RF21 | HU22 | ACT01 | [SPEC-04](../specs/SPEC-04-acceso-familiar/tasks.md) y [SPEC-01](../specs/SPEC-01-registro-ganado-offline/tasks.md). Acceso vigente en servidor y al sincronizar. |
 | RF22 | HU23 | ACT01 | [SPEC-02](../specs/SPEC-02-seguimiento-sanitario/tasks.md) y [SPEC-07](../specs/SPEC-07-calendario-campanas/tasks.md). |
+
+
+## Etapa 5 de la versión final
+
+Relaciona el alcance de planificación y campañas con SPEC-07, la consulta y exportación de reportes con SPEC-11, el acceso familiar con SPEC-04, la administración de plataforma con SPEC-10 y la moderación con SPEC-09. [Mapa de contratos y verificación](06-evaluacion-sdd/matriz-trazabilidad.md#etapa-5-de-la-versión-final).

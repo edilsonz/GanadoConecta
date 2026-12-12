@@ -24,3 +24,72 @@
   .agenda-layout > details[open] { grid-column: 2; grid-row: 1; }
 }
 @media(max-width:600px){.agenda-item{align-items:stretch;flex-direction:column}.agenda-item > div{flex:auto}.health-agenda{padding:16px}}
+
+.agenda-periodo { margin-block: 1rem; }
+.agenda-periodo-nav { display:flex; align-items:end; gap:.55rem; flex-wrap:wrap; margin-block:.65rem; }
+.agenda-periodo-nav > h4 { margin:0; padding:.6rem .25rem; color:var(--verde); }
+.agenda-periodo-nav .form-field { min-width:0; max-width:100%; }
+.agenda-periodo-nav select { max-width:100%; }
+.health-agenda .agenda-periodo-nav button[aria-pressed=true], .agenda-dia[aria-pressed=true] {
+  background:#166534; border-color:#166534; color:white;
+}
+.agenda-dias { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; }
+.agenda-dias > span { font-size:.8rem; color:var(--texto-secundario); padding:.25rem 0; }
+.agenda-dia { min-width:0; min-height:44px; padding:.15rem; border:1px solid var(--borde);
+  border-radius:.45rem; background:var(--superficie); color:#123d2b; font:inherit; cursor:pointer; }
+.agenda-dia small { display:block; font-size:.72rem; font-weight:700; }
+.agenda-dia[aria-current=date] { border-color:#166534; font-weight:700; }
+.agenda-dia:focus-visible { outline:2px solid #123d2b; outline-offset:1px; }
+.agenda-reminders { margin-block:.75rem; }
+.agenda-reminders summary { cursor:pointer; padding:.4rem 0; font-weight:650; }
+.agenda-item.state-cancelada { border-left-color:#7a7772; }
+
+.agenda-herramientas { display:flex; align-items:end; justify-content:space-between; gap:.65rem; flex-wrap:wrap; }
+.agenda-filtros { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; min-width:0; }
+.agenda-filtros .form-field { min-width:0; max-width:100%; margin:0; }
+.agenda-filtros select { max-width:100%; }
+.agenda-vistas { margin:0; }
+.agenda-vistas .button[aria-pressed=true], .agenda-vistas .button[aria-pressed=true]:hover:not(:disabled) {
+  background:#166534; border-color:#166534; color:white; opacity:1;
+}
+.agenda-leyenda { display:flex; flex-wrap:wrap; gap:.3rem; list-style:none; padding:0; margin:.45rem 0 .65rem; }
+.agenda-etiqueta { --color-agenda:#f59e0b; display:inline-block; max-width:100%; padding:.22rem .35rem; border-left:3px solid var(--color-agenda);
+  border-radius:.3rem; color:#583608; background:#fff3d8; font-size:.75rem; font-weight:650; }
+.agenda-etiqueta.sanidad { --color-agenda:#e05d68; background:#fce8eb; color:#7f2332; }
+.agenda-etiqueta.reproduccion { --color-agenda:#8b5cf6; background:#f0eaff; color:#4c2883; }
+.agenda-etiqueta.produccion { --color-agenda:#3b82f6; background:#e8f0ff; color:#1b4780; }
+.agenda-dia { display:flex; align-items:center; flex-direction:column; justify-content:center; gap:.25rem; background:#fff; color:#123d2b; }
+.agenda-dia[data-otro-mes] { background:#f0f4f1; color:#42564a; }
+.agenda-dia[aria-current=date] { border:2px solid #166534; }
+.agenda-dia[aria-pressed=true] { background:#e5f3e9; color:#123d2b; box-shadow:inset 0 0 0 2px #166534; }
+.agenda-dia:focus-visible { outline:2px solid #123d2b; outline-offset:2px; z-index:1; }
+.agenda-hoy, .agenda-tarea, .agenda-mas { display:none; }
+.agenda-numero-dia { font-weight:700; }
+.agenda-contador { color:#123d2b; background:#e5efe9; border-radius:.35rem; padding:0 .25rem; }
+.agenda-reminders { padding:.35rem .75rem; background:#fff6e4; color:#57390d; }
+.agenda-reminders summary { min-height:36px; }
+.agenda-reminders ul { list-style:none; padding:0; margin:0; }
+.agenda-reminders li button { display:flex; text-align:left; gap:.65rem; width:100%; min-height:38px;
+  padding:.35rem .4rem; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.agenda-reminders li button:hover { background:#f7e9c8; }
+.agenda-reminders time { flex:none; font-size:.8rem; align-self:center; }
+.agenda-reminders li span { overflow-wrap:anywhere; }
+.agenda-ejecucion { display:flex; flex-wrap:wrap; gap:1rem; margin:.75rem 0; }
+.agenda-ejecucion dd { margin:0; font-weight:700; }
+@container (min-width: 40rem) {
+  .agenda-dia { align-items:stretch; justify-content:start; text-align:left; min-height:6rem; padding:.38rem; }
+  .agenda-semana .agenda-dia { min-height:7.2rem; }
+  .agenda-dia .agenda-tarea, .agenda-dia .agenda-hoy, .agenda-dia .agenda-mas { display:block; }
+  .agenda-dia .agenda-contador { display:none; }
+  .agenda-dia .agenda-hoy { display:inline; font-size:.72rem; }
+  .agenda-tarea { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .agenda-tarea span { display:block; font-size:.68rem; }
+}
+@container (max-width: 39.99rem) {
+  .agenda-herramientas { display:grid; gap:.35rem; }
+  .agenda-filtros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .agenda-filtros select { width:100%; min-width:0; }
+  .agenda-periodo { margin-block:.5rem; }
+  .agenda-periodo-nav > h4 { font-size:.87rem; }
+  .agenda-dias { gap:2px; }
+}

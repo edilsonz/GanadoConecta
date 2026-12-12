@@ -16,11 +16,11 @@ public final class AccesoFamiliarPostgres implements AccesoFamiliar.Repositorio 
 
     @Override public AccesoFamiliar.Resumen consultar(UUID ganaderia, Instant ahora) {
         var integrantes = jdbc.query("""
-                SELECT u.id, u.email_normalizado, m.rol, m.estado
+                SELECT u.id, u.email_normalizado, m.rol, m.estado, m.creado_en
                 FROM identidad.membresia m JOIN identidad.usuario u ON u.id=m.usuario_id
                 WHERE m.ganaderia_id=? ORDER BY u.email_normalizado
                 """, (rs,n) -> new AccesoFamiliar.Integrante(rs.getObject(1, UUID.class),
-                rs.getString(2), rs.getString(3), rs.getString(4)), ganaderia);
+                rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class).toInstant()), ganaderia);
         var invitaciones = jdbc.query("""
                 SELECT id, correo, rol, CASE WHEN estado='PENDIENTE' AND vence_en<=?
                     THEN 'EXPIRADA' ELSE estado END, vence_en
@@ -28,7 +28,14 @@ public final class AccesoFamiliarPostgres implements AccesoFamiliar.Repositorio 
                 """, (rs,n) -> new AccesoFamiliar.Invitacion(rs.getObject(1, UUID.class),
                 rs.getString(2), rs.getString(3), rs.getString(4),
                 rs.getObject(5, OffsetDateTime.class).toInstant()), fecha(ahora), ganaderia);
-        return new AccesoFamiliar.Resumen(integrantes, invitaciones);
+        var historial = jdbc.query("""
+                SELECT id, usuario_id, actor_id, fecha, rol_anterior, estado_anterior, rol_nuevo, estado_nuevo
+                FROM identidad.auditoria_membresia WHERE ganaderia_id=?
+                ORDER BY id DESC LIMIT 50
+                """, (r,n) -> new AccesoFamiliar.Cambio(r.getLong(1), r.getObject(2, UUID.class),
+                r.getObject(3, UUID.class), r.getObject(4, OffsetDateTime.class).toInstant(), r.getString(5),
+                r.getString(6), r.getString(7), r.getString(8)), ganaderia);
+        return new AccesoFamiliar.Resumen(integrantes, invitaciones, historial);
     }
 
     @Override public void emitir(UUID ganaderia, String correo, Rol rol, byte[] huella,

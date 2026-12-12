@@ -21,6 +21,7 @@ import pe.ganadoconecta.modulos.sanidad.aplicacion.RepositorioAgendaSanitaria;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.ProgramarActividadSanitaria;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.ConsultarAgendaSanitaria;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.CompletarActividadSanitaria;
+import pe.ganadoconecta.modulos.sanidad.aplicacion.GestionarPlanificacion;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("postgres")
@@ -58,5 +59,9 @@ public class SanidadConfiguracion {
     @Bean RepositorioAgendaSanitaria repositorioAgendaSanitaria(JdbcTemplate jdbc){return new RepositorioAgendaSanitariaPostgres(jdbc);}
     @Bean ProgramarActividadSanitaria programarActividadSanitaria(UnidadDeTrabajo u,AutorizarAccesoGanaderiaTransaccional a,RepositorioAgendaSanitaria r,Clock c){return new ProgramarActividadSanitaria(u,a,r,c);}
     @Bean ConsultarAgendaSanitaria consultarAgendaSanitaria(AutorizarLecturaGanaderia a,RepositorioAgendaSanitaria r){return new ConsultarAgendaSanitaria(a,r);}
+    @Bean GestionarPlanificacion gestionarPlanificacion(UnidadDeTrabajo unidad,
+            AutorizarAccesoGanaderiaTransaccional acceso, RepositorioAgendaSanitaria repo, Clock reloj) {
+        return new GestionarPlanificacion(unidad, acceso, repo, reloj);
+    }
     @Bean CompletarActividadSanitaria completarActividadSanitaria(UnidadDeTrabajo u,AutorizarAccesoGanaderiaTransaccional a,RepositorioAgendaSanitaria r,Clock c){return new CompletarActividadSanitaria(u,a,r,c);}
 }

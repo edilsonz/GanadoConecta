@@ -11,12 +11,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pe.ganadoconecta.modulos.catalogo.adaptadores.entrada.http.ModeracionControlador;
 import pe.ganadoconecta.modulos.identidad.aplicacion.CredencialesInvalidasException;
 import pe.ganadoconecta.modulos.identidad.aplicacion.ErrorCuenta;
 import pe.ganadoconecta.modulos.identidad.dominio.DatoRegistroInvalidoException;
 
 @RestControllerAdvice(assignableTypes = { CuentasControlador.class,
-        RegistroUsuarioControlador.class, AutenticacionControlador.class, GoogleControlador.class })
+        RegistroUsuarioControlador.class, AutenticacionControlador.class, GoogleControlador.class,
+        AdministracionControlador.class, ModeracionControlador.class })
 public class ErroresCuentaControlador {
     private static final Logger LOG = LoggerFactory.getLogger(ErroresCuentaControlador.class);
     @ExceptionHandler(ErrorCuenta.class)
@@ -29,6 +31,11 @@ public class ErroresCuentaControlador {
             case ALTA_CERRADA -> respuesta(403, "REGISTRO_CERRADO", "El registro está deshabilitado.");
             case CORREO_ENTORNO -> respuesta(422, "CORREO_ENTORNO_PRUEBA",
                     "Usa una dirección .invalid o autorizada en Mailpit local.");
+            case CLAVE_ACTUAL_INCORRECTA -> respuesta(403, "CLAVE_ACTUAL_INCORRECTA", "La contraseña actual es incorrecta.");
+            case CLAVE_LOCAL_REQUERIDA -> respuesta(403, "CLAVE_LOCAL_REQUERIDA",
+                    "Configura una contraseña en Mi cuenta para confirmar esta acción.");
+            case PRUEBA_ADMIN_REQUERIDA -> respuesta(403, "PRUEBA_ADMIN_REQUERIDA",
+                    "Confirma de nuevo la acción con tu contraseña actual.");
             case GOOGLE_TIEMPO_AUSENTE, GOOGLE_TIEMPO_ANTIGUO, GOOGLE_TIEMPO_INVALIDO -> {
                 LOG.info("Reautenticación Google rechazada por {}", error.tipo());
                 yield respuesta(403, "GOOGLE_REAUTENTICACION_NECESARIA",

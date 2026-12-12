@@ -159,3 +159,17 @@ Set-Clipboard -Value ([System.Net.NetworkCredential]::new('', $secreto).Password
 Después de pegarla en Chrome, puedes limpiar el portapapeles con
 `Set-Clipboard -Value ''`. Selecciona la ganadería E2E y abre la pestaña
 Anuncios desde la ficha de un animal.
+
+
+## Revisión de la Etapa 5
+
+El lanzador reutiliza claves y certificados de desarrollo externos y requiere los contenedores `gc-etapa5-pg` (PostgreSQL 15448) y `gc-etapa5-redis` (Redis 16387). La revisión se sirve en `https://127.0.0.1:15193/` con Spring Boot en 18098. Desde la raíz del worktree, con los contenedores existentes saludables y tras compilar:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/e2e/iniciar-ganado-etapa4.ps1 -Etapa 5 -ApiDocs
+$env:GC_E2E_ETAPA5_AISLADO='true'
+$env:GC_E2E_CERT=Join-Path $env:USERPROFILE '.ganadoconecta/dev-secrets/vite-local.crt'
+node tests/e2e/etapa5-chrome.mjs
+```
+
+Chrome genera cuentas y códigos efímeros y usa la base sintética `ganadoconecta_e2e_etapa5`. La habilitación de los permisos del administrador de prueba se limita a esa base y al UUID del usuario sintético creado por el arnés. Las pruebas no envían correo externo. Las imágenes y descargas quedan en `.cache/etapa5-local/`. La galería publicada para revisión omite logs, perfiles, códigos y credenciales.

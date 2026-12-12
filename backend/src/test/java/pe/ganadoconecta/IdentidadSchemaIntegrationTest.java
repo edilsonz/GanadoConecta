@@ -80,7 +80,7 @@ class IdentidadSchemaIntegrationTest extends SoporteJwtPostgres {
                 WHERE success
                 ORDER BY installed_rank DESC
                 LIMIT 1
-                """, String.class)).isEqualTo("26");
+                """, String.class)).isEqualTo("28");
         assertThat(jdbc.queryForList("""
                 SELECT table_name
                 FROM information_schema.tables
@@ -89,6 +89,7 @@ class IdentidadSchemaIntegrationTest extends SoporteJwtPostgres {
                 """, String.class)).containsExactly(
                         "activacion_correo",
                         "auditoria_administracion",
+                        "auditoria_ciclo_cuenta",
                         "auditoria_membresia",
                         "cambio_correo",
                         "correo_pendiente_entrega",

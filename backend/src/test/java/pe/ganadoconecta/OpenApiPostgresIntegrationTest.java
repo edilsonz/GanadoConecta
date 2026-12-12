@@ -77,6 +77,16 @@ class OpenApiPostgresIntegrationTest extends SoporteJwtPostgres {
     }
 
     @Test
+    void documentaEscriturasYDescargasPrivadasDeEtapa5() throws Exception {
+        String base = "$.paths['/api/v1/ganaderias/{ganaderiaId}";
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath(base + "/agenda-sanitaria/recordatorio'].post.security[0].cookieCSRF").isArray())
+                .andExpect(jsonPath(base + "/reportes/exportaciones/{formato}'].get.security[0].sesionJWT").isArray())
+                .andExpect(jsonPath(base + "/reportes/exportaciones/{formato}'].get.responses['200'].content['application/pdf'].schema.format").value("binary"))
+                .andExpect(jsonPath("$.paths['/api/v1/administracion/usuarios/{usuarioId}/acciones'].post.security[0].cookieCSRF").isArray());
+    }
+
+    @Test
     void documentaElContratoDeIdentidadYSusControles() throws Exception {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/v1/auth/contrasena/recuperar'].post.responses['202'].description").isNotEmpty())

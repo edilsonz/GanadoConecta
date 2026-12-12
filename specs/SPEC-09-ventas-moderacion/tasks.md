@@ -18,3 +18,10 @@ sintética en `identidad.permiso_moderacion` y puede usar
 entornos mantener la recepción desactivada hasta resolver la política de RF16.
 
 En el cierre de la Etapa 3 se amplió la integración PostgreSQL para comprobar que la venta y el retiro administrativo invalidan el acceso directo al detalle y a la fotografía, y excluyen el anuncio de favoritos y comparación. Los estados, permisos y contrato público permanecen en la especificación vigente.
+
+
+## Incremento de la Etapa 5
+
+- [x] Consultar catálogo por estado con permiso de moderación y conservar autor y fecha de decisiones existentes.
+- [x] Confirmar en Chrome HTTPS que el permiso de moderación es independiente y que la recepción de reportes permanece deshabilitada.
+- [ ] Aprobar la política de recepción pública de reportes.

@@ -28,7 +28,7 @@ public record ActividadSanitaria(UUID id,UUID ganaderiaId,UUID animalId,UUID eve
   Objects.requireNonNull(estado);Objects.requireNonNull(creadoPor);Objects.requireNonNull(creadoEn);
  }
  public void validarFechaProgramable(LocalDate hoy){if(fechaPrevista.isBefore(hoy))throw new DatoSanitarioInvalidoException("fechaPrevista");}
- public String estadoVisible(LocalDate hoy){return estado==EstadoActividadSanitaria.COMPLETADA?"COMPLETADA":fechaPrevista.isBefore(hoy)?"VENCIDA":fechaPrevista.equals(hoy)?"PENDIENTE":"PROXIMA";}
+ public String estadoVisible(LocalDate hoy){return estado!=EstadoActividadSanitaria.PENDIENTE?estado.name():fechaPrevista.isBefore(hoy)?"VENCIDA":fechaPrevista.equals(hoy)?"PENDIENTE":"PROXIMA";}
  public static List<UUID> seleccionar(List<UUID> ids, String campo) {
   if (ids == null) return List.of();
   if (ids.size() > 100 || ids.stream().anyMatch(Objects::isNull)

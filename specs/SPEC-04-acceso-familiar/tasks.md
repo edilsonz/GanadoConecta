@@ -9,3 +9,10 @@ El 21/11/2026 se aprobaron 2 escenarios MockMvc en PostgreSQL 17.12
 aislado. Cubren destinatario, reutilización, revocación, auditoría, roles,
 cancelación y expiración. Las suites dirigidas React aprobaron 8 pruebas.
 La prueba manual en Chrome está pendiente.
+
+
+## Incremento de la Etapa 5
+
+- [x] Mostrar incorporaciones, auditoría reciente y reemisión con revocación del código anterior.
+- [x] Validar invitación, acceso por rol y retirada real del permiso de descarga en Chrome HTTPS.
+- [ ] Aprobar la política de transferencia antes de implementarla.

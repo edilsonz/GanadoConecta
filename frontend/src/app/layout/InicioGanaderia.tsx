@@ -225,7 +225,7 @@ function InicioEnLinea({ ganaderiaId, token, navegar, onSesionInvalida, puedeEsc
     }
     resolver('resumen', consultarResumen(ganaderiaId, token))
     resolver('reporte', consultarReporte(ganaderiaId, token, { desde: desde.toISOString().slice(0, 10), hasta: hoy, animalId: '' }))
-    resolver('agenda', listarAgenda(ganaderiaId, token))
+    resolver('agenda', listarAgenda(ganaderiaId, token, { estado: 'PENDIENTE', limite: 8 }))
     void listarAnimales(ganaderiaId, token).then(p => { if (vigente) setPagina(p) })
       .catch(error => {
         if (!vigente) return
@@ -267,8 +267,8 @@ function InicioEnLinea({ ganaderiaId, token, navegar, onSesionInvalida, puedeEsc
 
   if (datos.permisoDenegado) return <EstadoVisual tipo="error">Ya no tienes acceso al resumen de esta ganadería.</EstadoVisual>
   const pendientes = agenda?.filter(a => a.estado === 'PENDIENTE')
-  const prioridad = pendientes?.filter(a => a.estadoVisible !== 'PROXIMA').length
-  const pendientesEnGrupo = pendientes?.filter(a => !a.animalId).length
+  const prioridad = resumen?.actividadesPrioritarias ?? pendientes?.filter(a => a.estadoVisible !== 'PROXIMA').length
+  const campanasAbiertas = resumen?.campanasAbiertas ?? pendientes?.filter(a => a.tipo.startsWith('CAMPANA_')).length
   const nuevo = resumen?.totalBovinos === 0
   const muestraPasos = resumen && (!resumen.tieneSanidad || !resumen.animalConPeso || !agenda?.length)
   return <>
@@ -285,7 +285,7 @@ function InicioEnLinea({ ganaderiaId, token, navegar, onSesionInvalida, puedeEsc
         detalle="Últimos 30 días" abrir={() => navegar('sanidad')}/>
       <Indicador icono="reproduccion" titulo="Evaluaciones confirmadas" valor={reporte?.reproduccion.confirmadas}
         detalle="Gestación · últimos 30 días" abrir={() => navegar('reproduccion')}/>
-      <Indicador icono="calendario" titulo="Actividades pendientes" valor={pendientes?.length}
+      <Indicador icono="calendario" titulo="Actividades pendientes" valor={resumen?.actividadesAbiertas ?? pendientes?.length}
         detalle={prioridad === undefined ? 'Actividades abiertas' : prioridad + ' para hoy o vencidas'} abrir={() => navegar('calendario')}/>
     </div>
     <div className="hf-cuadricula">
@@ -311,7 +311,7 @@ function InicioEnLinea({ ganaderiaId, token, navegar, onSesionInvalida, puedeEsc
           </>}
           <Atajo icono="reportes" titulo="Consultar reportes" descripcion="Revisa los registros por período" abrir={() => navegar('reportes')}/>
         </div>
-        {!!pendientesEnGrupo && <p className="hf-atajos-nota">{pendientesEnGrupo} actividades colectivas pendientes.</p>}
+        {campanasAbiertas !== undefined && <p className="hf-atajos-nota">Campañas abiertas: {campanasAbiertas}.</p>}
       </section>
     </div>
     {!nuevo && muestraPasos && <ListaInicial resumen={resumen} agenda={agenda} navegar={navegar} puedeEscribir={puedeEscribir}/>}

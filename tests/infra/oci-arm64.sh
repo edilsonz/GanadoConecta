@@ -78,9 +78,9 @@ worker=$(https sw.js)
 grep -Fq precacheAndRoute <<<"$worker"
 
 psql() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ganadoconecta "$@"; }
-comprobacion='migraciones Flyway V1–V26'
+comprobacion='migraciones Flyway V1–V28'
 test "$(psql -c 'SELECT count(*) FROM flyway_schema_history WHERE NOT success')" = 0
-test "$(psql -c "SELECT count(DISTINCT version) FROM flyway_schema_history WHERE success AND version IN (SELECT generate_series(1,26)::text)")" = 26
+test "$(psql -c "SELECT count(DISTINCT version) FROM flyway_schema_history WHERE success AND version IN (SELECT generate_series(1,28)::text)")" = 28
 comprobacion='rol PostgreSQL sin privilegio de superusuario'
 test "$(psql -c "SELECT rolsuper FROM pg_roles WHERE rolname='ganadoconecta_app'")" = f
 
@@ -97,4 +97,55 @@ for intento in {1..6}; do
 done
 test -n "$keys"
 
-printf '%s\n' 'ARM64: HTTPS, PWA, Flyway y caché Redis autenticada verificados.'
+comprobacion='exportaciones PDF y XLSX desde la imagen de backend'
+python3 - "$docker_tmp/secretos/tls-fullchain.pem" <<'PY'
+import datetime
+import http.cookiejar
+import io
+import json
+import secrets
+import ssl
+import sys
+import urllib.request
+import uuid
+import xml.etree.ElementTree as ET
+import zipfile
+
+origen = "https://127.0.0.1:18446"
+cliente = urllib.request.build_opener(
+    urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=sys.argv[1])),
+    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+)
+
+def solicitud(ruta, datos=None, sesion=None, esperado=200):
+    headers = {"Authorization": "Bearer " + sesion} if sesion else {}
+    cuerpo = None
+    if datos is not None:
+        csrf = json.loads(solicitud("/api/v1/auth/csrf"))
+        headers.update({
+            "Origin": origen,
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": csrf["token"],
+        })
+        cuerpo = json.dumps(datos).encode()
+    peticion = urllib.request.Request(origen + ruta, data=cuerpo, headers=headers)
+    with cliente.open(peticion, timeout=20) as respuesta:
+        assert respuesta.status == esperado, ruta
+        return respuesta.read()
+
+cuenta = {"correo": "emp-" + uuid.uuid4().hex + "@example.invalid", "contrasena": secrets.token_urlsafe(24)}
+solicitud("/api/v1/auth/registro", cuenta, esperado=201)
+sesion = json.loads(solicitud("/api/v1/auth/login", cuenta))["accessToken"]
+ganaderia = str(uuid.uuid4())
+solicitud("/api/v1/ganaderias", {"id": ganaderia, "nombre": "Validacion sintetica ARM64"}, sesion, 201)
+hoy = datetime.date.today().isoformat()
+exportaciones = f"/api/v1/ganaderias/{ganaderia}/reportes/exportaciones"
+periodo = f"?desde={hoy}&hasta={hoy}"
+assert solicitud(exportaciones + "/pdf" + periodo, sesion=sesion).startswith(b"%PDF-")
+with zipfile.ZipFile(io.BytesIO(solicitud(exportaciones + "/xlsx" + periodo, sesion=sesion))) as libro:
+    assert libro.testzip() is None
+    assert len(ET.fromstring(libro.read("xl/workbook.xml")).findall(".//{*}sheet")) == 7
+    assert b'name="Normal"' in libro.read("xl/styles.xml")
+PY
+
+printf '%s\n' 'ARM64: HTTPS, PWA, Flyway, Redis y exportaciones PDF y XLSX verificados.'

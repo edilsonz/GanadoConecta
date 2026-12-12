@@ -1,5 +1,6 @@
 package pe.ganadoconecta;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -63,6 +64,9 @@ class ReportesPostgresIntegrationTest extends SoporteJwtPostgres {
         mvc.perform(periodo(ganaderia, token)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.sanidad.total").value(2))
+                .andExpect(jsonPath("$.actividades.campanas").value(1))
+                .andExpect(jsonPath("$.actividades.estadosCampanas[0].tipo").value("COMPLETADA"))
+                .andExpect(jsonPath("$.inventario.total").value(2))
                 .andExpect(jsonPath("$.sanidad.porTipo[0].tipo").value("DESPARASITACION"))
                 .andExpect(jsonPath("$.sanidad.porTipo[0].total").value(1))
                 .andExpect(jsonPath("$.sanidad.porTipo[1].tipo").value("VACUNACION"))
@@ -174,6 +178,107 @@ class ReportesPostgresIntegrationTest extends SoporteJwtPostgres {
         jdbc.update("UPDATE identidad.membresia SET estado='REVOCADA',revocado_en=now() WHERE usuario_id=? AND ganaderia_id=?",
                 editor, ganaderia);
         mvc.perform(get(objetivo).header("Authorization", sesion(editor))).andExpect(status().isForbidden());
+    }
+
+    @Test void exportaLosFiltrosPrivadosYNoEvaluaFormulasExcel() throws Exception {
+        jdbc.update("UPDATE identidad.ganaderia SET nombre=? WHERE id=?", "=1+1", ganaderia);
+        sanitario(animal, "VACUNACION", "2026-09-01");
+        sanitario(animal, "VACUNACION", "2026-08-31");
+        sanitario(animal, "BANO_ANTIPARASITARIO", "2026-09-01");
+        jdbc.update("""
+                INSERT INTO ganado.medicion_peso(id,ganaderia_id,animal_id,kilos,fecha,actor_id,registrado_en)
+                SELECT gen_random_uuid(),?,?,200+n,DATE '2026-09-01',?,now()+n*interval '1 second'
+                FROM generate_series(1,2) n
+                """, ganaderia, animal, propietario);
+        String acceso = sesion(propietario);
+        var xlsx = mvc.perform(get(ruta(ganaderia) + "/exportaciones/xlsx").header("Authorization", acceso)
+                .param("desde","2026-09-01").param("hasta","2026-09-01").param("animalId",animal.toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store, private"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            var nombre = libro.getSheet("GanadoConecta").getRow(0).getCell(0);
+            assertThat(nombre.getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.STRING);
+            assertThat(nombre.getStringCellValue()).isEqualTo("=1+1");
+            assertThat(libro.getSheet("Sanidad").getRow(1).getCell(1).getNumericCellValue()).isEqualTo(2);
+            var bano = libro.getSheet("Sanidad").getRow(2);
+            assertThat(bano.getCell(0).getStringCellValue()).isEqualTo("Baño antiparasitario");
+            assertThat(bano.getCell(1).getNumericCellValue()).isEqualTo(1);
+            var vacunacion = libro.getSheet("Sanidad").getRow(3);
+            assertThat(vacunacion.getCell(0).getStringCellValue()).isEqualTo("Vacunación");
+            assertThat(vacunacion.getCell(1).getNumericCellValue()).isEqualTo(1);
+            assertThat(libro.getNumberOfSheets()).isEqualTo(7);
+            assertThat(libro.getStylesSource().getCTStylesheet().xmlText()).contains("name=\"Normal\"");
+            var pesaje = libro.getSheet("Pesajes").getRow(1);
+            assertThat(pesaje.getCell(0).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(java.time.LocalDate.of(2026, 9, 1));
+            assertThat(pesaje.getCell(1).getNumericCellValue()).isEqualTo(201);
+        }
+        var pdf = mvc.perform(get(ruta(ganaderia) + "/exportaciones/pdf").header("Authorization", acceso)
+                .param("desde","2026-09-01").param("hasta","2026-09-01").param("animalId",animal.toString()))
+                .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(documento))
+                    .contains("GanadoConecta", "01/09/2026", "Eventos confirmados", "Vacunación", "Baño antiparasitario", "Evolución de peso (kg)", "202 kg");
+        }
+        String url = ruta(ganaderia) + "/exportaciones/pdf";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).header("Authorization", sesion(usuario()))
+                .param("desde","2026-09-01").param("hasta","2026-09-01")).andExpect(status().isForbidden());
+        var lector = usuario();
+        miembro(ganaderia, lector, "LECTOR");
+        var comoLector = sesion(lector);
+        mvc.perform(get(url).header("Authorization", comoLector)
+                .param("desde","2026-09-01").param("hasta","2026-09-01")).andExpect(status().isOk());
+        jdbc.update("""
+                UPDATE identidad.membresia SET estado='REVOCADA',revocado_en=now() WHERE usuario_id=? AND ganaderia_id=?
+                """, lector, ganaderia);
+        mvc.perform(get(url).header("Authorization", comoLector)
+                .param("desde","2026-09-01").param("hasta","2026-09-01")).andExpect(status().isForbidden());
+    }
+
+    @Test void exportaElInventarioVacioYLaSerieHistoricaAcotadaDeUnAnimalVendido() throws Exception {
+        String acceso = sesion(propietario);
+        UUID vacia = ganaderia(propietario);
+        var datosVacios = mvc.perform(descarga(vacia, acceso, "pdf"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(datosVacios)) {
+            var texto = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+            assertThat(texto).contains("Todos los animales", "Sin registros para este filtro.");
+            assertThat(texto).doesNotContain("Rango observado");
+        }
+        String nombre = "Ganadería Ñawi de María del Río · Comunidad de Santa Lucía, Ayacucho";
+        jdbc.update("UPDATE identidad.ganaderia SET nombre=? WHERE id=?", nombre, ganaderia);
+        jdbc.update("UPDATE ganado.animal SET estado='VENDIDO' WHERE id=?", animal);
+        jdbc.update("""
+                INSERT INTO ganado.medicion_peso(id,ganaderia_id,animal_id,kilos,fecha,actor_id,registrado_en)
+                SELECT gen_random_uuid(),?,?,390,DATE '2026-09-01' + (n/2),?,now()+n*interval '1 second'
+                FROM generate_series(1,52) n
+                """, ganaderia, animal, propietario);
+        mvc.perform(periodo(ganaderia, acceso).param("animalId", animal.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.inventario.vendidos").value(1)).andExpect(jsonPath("$.peso.total").value(52));
+        byte[] xlsx = mvc.perform(descarga(ganaderia, acceso, "xlsx").param("animalId",animal.toString()))
+                .andExpect(status().isOk()).andExpect(header().string("Content-Disposition",
+                        "attachment; filename=\"GanadoConecta-reporte-2026-09-01-2026-09-30.xlsx\""))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var libro = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            assertThat(libro.getSheet("GanadoConecta").getRow(0).getCell(0).getStringCellValue()).isEqualTo(nombre);
+            assertThat(libro.getSheet("Pesajes").getLastRowNum()).isEqualTo(50);
+            assertThat(libro.getSheet("Pesajes").getRow(50).getCell(1).getNumericCellValue()).isEqualTo(390);
+        }
+        byte[] pdf = mvc.perform(descarga(ganaderia, acceso, "pdf").param("animalId",animal.toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(pdf).hasSizeLessThan(250_000);
+        try (var documento = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(documento.getNumberOfPages()).isBetween(2,5);
+            var texto = new org.apache.pdfbox.text.PDFTextStripper().getText(documento);
+            assertThat(texto).contains("Ganadería Ñawi de María del Río", "Rango observado: 390 kg - 390 kg", "Página 2");
+        }
+    }
+
+    private MockHttpServletRequestBuilder descarga(UUID finca, String token, String formato) {
+        return get(ruta(finca) + "/exportaciones/" + formato).header("Authorization",token)
+                .param("desde","2026-09-01").param("hasta","2026-09-30");
     }
 
     private UUID sanitario(UUID animal, String tipo, String fecha) {

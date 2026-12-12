@@ -28,6 +28,25 @@ public final class ReportesPostgres implements Repositorio {
             ), partos AS (
                 SELECT id,ganaderia_id FROM reproduccion.parto
                 WHERE ganaderia_id=:ganaderia AND fecha_parto BETWEEN :desde AND :hasta %s
+            ), inventario AS (
+                SELECT coalesce(categoria,'SIN_CATEGORIA') tipo, count(*) total,
+                       count(*) FILTER (WHERE estado='ACTIVO') activos,
+                       count(*) FILTER (WHERE estado='VENDIDO') vendidos
+                FROM ganado.animal WHERE ganaderia_id=:ganaderia AND (CAST(:animal AS uuid) IS NULL OR id=:animal)
+                GROUP BY categoria
+            ), actividades AS (
+                SELECT CASE WHEN a.estado<>'PENDIENTE' THEN a.estado
+                            WHEN a.fecha_prevista < (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date THEN 'VENCIDA'
+                            WHEN a.fecha_prevista = (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date THEN 'PENDIENTE'
+                            ELSE 'PROGRAMADA' END estado,
+                       count(*) total, count(*) FILTER (WHERE left(a.tipo,8) = 'CAMPANA_') campanas
+                FROM sanidad.actividad_agenda a
+                WHERE a.ganaderia_id=:ganaderia AND a.fecha_prevista BETWEEN :desde AND :hasta
+                  AND (CAST(:animal AS uuid) IS NULL OR a.animal_id=:animal OR EXISTS (
+                    SELECT 1 FROM sanidad.participante_agenda p
+                    WHERE p.actividad_id=a.id AND p.ganaderia_id=a.ganaderia_id AND p.animal_id=:animal
+                  ))
+                GROUP BY 1
             ), diferencias_peso AS (
                 SELECT id,fecha,kilos,registrado_en,
                        kilos - lag(kilos) OVER (ORDER BY fecha,registrado_en,id) AS variacion,
@@ -43,6 +62,19 @@ public final class ReportesPostgres implements Repositorio {
                 FROM pesos_recientes
             )
             SELECT jsonb_build_object(
+                'ganaderia', (SELECT nombre FROM identidad.ganaderia WHERE id=:ganaderia),
+                'animal', (SELECT coalesce(nombre,arete_frente,'Animal sin nombre') FROM ganado.animal
+                  WHERE ganaderia_id=:ganaderia AND id=CAST(:animal AS uuid)),
+                'inventario', (SELECT jsonb_build_object(
+                    'total',coalesce(sum(total),0),'activos',coalesce(sum(activos),0),'vendidos',coalesce(sum(vendidos),0),
+                    'categorias',coalesce(jsonb_agg(jsonb_build_object('tipo',tipo,'total',total) ORDER BY tipo),'[]'::jsonb)
+                ) FROM inventario),
+                'actividades', (SELECT jsonb_build_object(
+                    'total',coalesce(sum(total),0),'campanas',coalesce(sum(campanas),0),
+                    'estados',coalesce(jsonb_agg(jsonb_build_object('tipo',estado,'total',total) ORDER BY estado),'[]'::jsonb),
+                    'estadosCampanas',coalesce(jsonb_agg(jsonb_build_object('tipo',estado,'total',campanas)
+                        ORDER BY estado) FILTER (WHERE campanas>0),'[]'::jsonb)
+                ) FROM actividades),
                 'sanidad', jsonb_build_object(
                     'total', (SELECT coalesce(sum(total),0) FROM sanidad_por_tipo),
                     'porTipo', (SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY tipo),'[]'::jsonb) FROM sanidad_por_tipo s)
@@ -76,6 +108,13 @@ public final class ReportesPostgres implements Repositorio {
                 'activos', coalesce(sum(activos),0),
                 'vendidos', coalesce(sum(vendidos),0),
                 'categorias', coalesce(jsonb_agg(jsonb_build_object('tipo',tipo,'total',total) ORDER BY tipo),'[]'::jsonb),
+                'actividadesAbiertas', (SELECT count(*) FROM sanidad.actividad_agenda
+                  WHERE ganaderia_id=:ganaderia AND estado='PENDIENTE'),
+                'actividadesPrioritarias', (SELECT count(*) FROM sanidad.actividad_agenda
+                  WHERE ganaderia_id=:ganaderia AND estado='PENDIENTE'
+                    AND fecha_prevista <= (CURRENT_TIMESTAMP AT TIME ZONE 'America/Lima')::date),
+                'campanasAbiertas', (SELECT count(*) FROM sanidad.actividad_agenda
+                  WHERE ganaderia_id=:ganaderia AND estado='PENDIENTE' AND tipo LIKE 'CAMPANA%'),
                 'tieneSanidad', EXISTS(SELECT 1 FROM sanidad.evento_sanitario WHERE ganaderia_id=:ganaderia),
                 'animalConPeso', (SELECT jsonb_build_object('animalId',a.id,'nombre',a.nombre,'areteFrente',a.arete_frente)
                   FROM ganado.medicion_peso p JOIN ganado.animal a ON a.id=p.animal_id AND a.ganaderia_id=p.ganaderia_id

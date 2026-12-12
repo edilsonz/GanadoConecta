@@ -14,3 +14,17 @@ Decisiones técnicas del incremento. Código aleatorio de 256 bits, entregado un
 | AF02 | Solo el destinatario autenticado acepta un código pendiente y vigente una vez. Rechazo uniforme para códigos inválidos, cancelados, vencidos o consumidos. |
 | AF03 | El cambio o revocación rige en la siguiente solicitud remota y al sincronizar. Los pendientes locales se conservan. |
 | AF04 | Los cambios de membresía conservan autor, fecha y estados/roles anterior y nuevo. |
+
+
+## Ampliación de la Etapa 5
+
+AF05. El propietario puede revisar fecha de incorporación, estado, invitaciones pendientes y vencidas e historial de cambios de membresía. Se conserva la vigencia de 48 horas y la emisión de un código nuevo.
+
+### Propuesta pendiente de transferencia
+
+El propietario activo se reautenticaría para iniciar; un editor o lector activo y conocido debería aceptar expresamente, con su cuenta y reautenticación. Se propone una solicitud vigente por ganadería durante 48 horas y cancelación por el titular. Al aceptar, una transacción bloquearía la ganadería, solicitud y ambas membresías; revalidaría sesiones y roles y escribiría los cambios y la auditoría de forma atómica. Los demás roles e historiales se conservarían y las sesiones consultarían el rol vigente en cada operación. Requieren aprobación el rol posterior del antiguo titular (propuesta: editor) y la cancelación de invitaciones pendientes al aceptar. La transferencia no se implementa.
+
+
+## Refinamiento para el cierre
+
+Integrantes, invitaciones e historial tienen navegación propia. La fecha de alta, el estado y los roles se muestran como texto. Los códigos emitidos se ocultan al cambiar de sección o actualizar; siguen durando 48 horas y se usan una sola vez. El acceso continúa reservado al propietario vigente.

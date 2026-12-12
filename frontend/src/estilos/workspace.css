@@ -144,3 +144,17 @@
 @media (max-width: 560px) {
   .workspace-actions .button { flex: 1 1 auto; }
 }
+
+.familia-indicadores { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+.familia-indicadores div { display:grid; gap:.15rem; padding:.6rem .75rem; border-radius:.6rem; background:#edf5ef; color:#123d2b; }
+.familia-indicadores strong { font-size:1.25rem; }
+.familia-nav { display:flex; flex-wrap:wrap; gap:.4rem; margin-block:1rem; }
+.familia-nav .button[aria-current=page],.familia-nav .button[aria-current=page]:hover:not(:disabled) { background:#166534; color:#fff; border-color:#166534; }
+.family-workspace:not([data-vista=invitaciones]) { grid-template-columns:minmax(0,1fr); }
+.farm-family-panel :is(.family-entry,.family-directory,.family-invite) { min-width:0; overflow-wrap:anywhere; }
+.family-entry strong { min-width:0; max-width:100%; }
+.family-entry [data-rol=EDITOR] { color:#4c2883; background:#f0eaff; }
+.family-entry [data-rol=LECTOR] { color:#1b4780; background:#e8f0ff; }
+.family-entry :is([data-estado=REVOCADA],[data-estado=CANCELADA],[data-estado=EXPIRADA]) { color:#782736; background:#fce8eb; }
+.familia-historial ol { padding-inline-start:1.25rem; }
+.familia-historial li { margin-block:.75rem; }

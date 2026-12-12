@@ -19,3 +19,13 @@ retirados no forman parte de la PDP pública, fotos, favoritos visibles,
 comparación ni sugerencias. Su disponibilidad pública se comprueba
 en PostgreSQL y el catálogo invalida su revisión en Redis. El permiso de
 moderación sigue siendo independiente de la vista previa del propietario.
+
+
+## Ampliación de la Etapa 5
+
+CA09-05. El permiso de moderación autoriza un inventario limitado de anuncios e historial de decisiones. La recepción pública de reportes permanece desactivada mientras su política esté pendiente de aprobación. Se conservan la separación de permisos y el historial de venta.
+
+
+## Refinamiento para el cierre
+
+El inventario de moderación presenta separadamente los estados de los anuncios. La lista pendiente de reportes se muestra únicamente si la API confirma que la recepción está habilitada. Los moderadores conservan el historial de decisiones. La política pública continúa pendiente. Para retirar mediante un reporte, `POST /api/v1/moderacion/reportes/{id}/revision/reautenticacion` comprueba la contraseña actual y emite una autorización para ese reporte. La decisión `RETIRADO` requiere esa autorización y vuelve a comprobar el permiso de moderación antes de consumirla en la transacción. La decisión `DESESTIMADO` conserva el permiso, la auditoría y el flujo previo. La recepción pública sigue desactivada por defecto.

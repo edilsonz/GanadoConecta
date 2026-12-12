@@ -1392,6 +1392,8 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
         accessToken={sesion.accessToken} puedeEscribir={puedeRegistrar}
         animalInicialId={accion?.actividadId || accion?.formulario === 'formulario-agenda' ? undefined : ficha?.animalId}
         actividadObjetivo={enCalendario ? accion?.actividadId : undefined} onSesionInvalida={onSesionInvalida}
+        cargarMasAnimales={cursor ? () => void cargarMas() : undefined} cargandoAnimales={cargandoMas}
+        onAbrirAnimal={id => { window.location.hash = rutaFicha(id) }}
         onAtencionesConfirmadas={() => setRevisionSanidadLocal(n => n + 1)} /></div>}
     </section>
   )

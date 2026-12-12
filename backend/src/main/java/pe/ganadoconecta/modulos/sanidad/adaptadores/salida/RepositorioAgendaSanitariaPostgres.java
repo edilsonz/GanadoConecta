@@ -75,7 +75,7 @@ public final class RepositorioAgendaSanitariaPostgres implements RepositorioAgen
     }
 
     @Override public List<ActividadSanitaria> listar(UUID g, UUID animal, TipoActividadSanitaria tipo,
-            EstadoActividadSanitaria estado) {
+            EstadoActividadSanitaria estado, LocalDate desde, LocalDate hasta, Integer limite) {
         try {
             String t = tipo == null ? null : tipo.name(), s = estado == null ? null : estado.name();
             return jdbc.query(CONSULTA + """
@@ -84,8 +84,9 @@ public final class RepositorioAgendaSanitariaPostgres implements RepositorioAgen
                         WHERE p.actividad_id=a.id AND p.animal_id=?))
                       AND (CAST(? AS VARCHAR) IS NULL OR a.tipo=?)
                       AND (CAST(? AS VARCHAR) IS NULL OR a.estado=?)
-                    ORDER BY a.fecha_prevista,a.id
-                    """, (rs,n) -> map(rs), g, animal, animal, animal, t, t, s, s);
+                      AND (CAST(? AS DATE) IS NULL OR a.fecha_prevista BETWEEN ? AND ?)
+                    ORDER BY a.fecha_prevista,a.id LIMIT ?
+                    """, (rs,n) -> map(rs), g, animal, animal, animal, t, t, s, s, desde, desde, hasta, limite);
         } catch (DataAccessException e) { throw new PersistenciaSanitariaException(e); }
     }
 
@@ -95,6 +96,7 @@ public final class RepositorioAgendaSanitariaPostgres implements RepositorioAgen
         try {
             var actual = buscar(g, id, true);
             if (actual == null) throw new ActividadAgendaNoEncontradaException();
+            if (actual.estado() == EstadoActividadSanitaria.CANCELADA) throw new ConflictoSanitarioException();
             var tipoEvento = actual.tipo().eventoDeCampana();
             if ((tipoEvento == null) != (confirmacion == null)) throw new DatoSanitarioInvalidoException("atendidos");
             if (actual.estado() == EstadoActividadSanitaria.COMPLETADA) {
@@ -125,10 +127,58 @@ public final class RepositorioAgendaSanitariaPostgres implements RepositorioAgen
             }
             jdbc.update("""
                     UPDATE sanidad.actividad_agenda
-                    SET estado='COMPLETADA',version=2,completado_por=?,completado_en=?,fecha_atencion=?,nombre_vacuna=?
+                    SET estado='COMPLETADA',version=version+1,completado_por=?,completado_en=?,fecha_atencion=?,nombre_vacuna=?
                     WHERE ganaderia_id=? AND id=?
                     """, actor, fecha(ahora), fechaAtencion, vacuna, g, id);
             return buscar(g, id, false);
+        } catch (DataAccessException e) { throw new PersistenciaSanitariaException(e); }
+    }
+
+    @Override public ActividadSanitaria cambiar(UUID g, UUID id, UUID actor, Instant ahora, CambioActividad cambio) {
+        transaccion();
+        try {
+            var actual = buscar(g, id, true);
+            if (actual == null) throw new ActividadAgendaNoEncontradaException();
+            if (actual.estado() != EstadoActividadSanitaria.PENDIENTE || actual.version() != cambio.version()) {
+                throw new ConflictoSanitarioException();
+            }
+            if (cambio.cancelar()) {
+                jdbc.update("""
+                        UPDATE sanidad.actividad_agenda SET estado='CANCELADA', version=version+1,
+                            cancelado_por=?, cancelado_en=? WHERE ganaderia_id=? AND id=?
+                        """, actor, fecha(ahora), g, id);
+            } else {
+                var editada = new ActividadSanitaria(id, g, actual.animalId(), actual.eventoOrigenId(),
+                        actual.tipo(), cambio.fechaPrevista(), cambio.descripcion(), cambio.observaciones(),
+                        actual.estado(), actual.version() + 1, actual.creadoPor(), actual.creadoEn(), null, null,
+                        actual.participantes(), List.of(), null, null);
+                editada.validarFechaProgramable(ahora.atZone(LIMA).toLocalDate());
+                jdbc.update("""
+                        UPDATE sanidad.actividad_agenda SET fecha_prevista=?, descripcion=?,
+                            observaciones=?, version=? WHERE ganaderia_id=? AND id=?
+                        """, editada.fechaPrevista(), editada.descripcion(), editada.observaciones(),
+                        editada.version(), g, id);
+            }
+            return buscar(g, id, false);
+        } catch (DataAccessException e) { throw new PersistenciaSanitariaException(e); }
+    }
+
+    @Override public int anticipacion(UUID actor, UUID g) {
+        try {
+            return jdbc.queryForObject("""
+                    SELECT coalesce((SELECT dias FROM sanidad.preferencia_recordatorio
+                        WHERE usuario_id=? AND ganaderia_id=?),0)
+                    """, Integer.class, actor, g);
+        } catch (DataAccessException e) { throw new PersistenciaSanitariaException(e); }
+    }
+
+    @Override public void guardarAnticipacion(UUID actor, UUID g, int dias) {
+        transaccion();
+        try {
+            jdbc.update("""
+                    INSERT INTO sanidad.preferencia_recordatorio(usuario_id, ganaderia_id, dias)
+                    VALUES(?,?,?) ON CONFLICT (usuario_id, ganaderia_id) DO UPDATE SET dias=EXCLUDED.dias
+                    """, actor, g, dias);
         } catch (DataAccessException e) { throw new PersistenciaSanitariaException(e); }
     }
 
@@ -146,8 +196,11 @@ public final class RepositorioAgendaSanitariaPostgres implements RepositorioAgen
     }
 
     private ActividadSanitaria buscar(UUID g, UUID id, boolean bloquear) {
-        return jdbc.query(CONSULTA + "WHERE a.ganaderia_id=? AND a.id=?"
-                + (bloquear ? " FOR UPDATE OF a" : ""), (rs,n) -> map(rs), g, id).stream().findFirst().orElse(null);
+        if (bloquear && jdbc.queryForList("""
+                SELECT id FROM sanidad.actividad_agenda WHERE ganaderia_id=? AND id=? FOR UPDATE
+                """, UUID.class, g, id).isEmpty()) return null;
+        return jdbc.query(CONSULTA + "WHERE a.ganaderia_id=? AND a.id=?",
+                (rs,n) -> map(rs), g, id).stream().findFirst().orElse(null);
     }
 
     private void exigirAnimal(UUID g, UUID a) {

@@ -62,3 +62,17 @@ La existencia de diagramas PNG no demuestra que reflejen las decisiones nuevas.
 [Contratos y aceptación](../../specs/SPEC-14-gestion-ganadera-avanzada/spec.md) · [Plan](../../specs/SPEC-14-gestion-ganadera-avanzada/plan.md) · [Tareas](../../specs/SPEC-14-gestion-ganadera-avanzada/tasks.md)
 
 - El cierre visual y técnico cubre SPEC-14 CA01–CA08. [Regresión y evidencia de permisos, navegación y presentación](../../specs/SPEC-14-gestion-ganadera-avanzada/tasks.md).
+
+
+### Etapa 5 de la versión final
+
+| Alcance | Contrato y verificación |
+|---|---|
+| Agenda mensual, semanal e individual; campañas y avisos internos | [SPEC-07](../../specs/SPEC-07-calendario-campanas/spec.md) · integración PostgreSQL de sanidad y pruebas React de agenda |
+| Inventario, agregados, PDF y Excel | [SPEC-11](../../specs/SPEC-11-reportes-ganaderos/spec.md) · integración PostgreSQL y lectura del PDF/XLSX generado |
+| Integrantes, invitaciones y auditoría | [SPEC-04](../../specs/SPEC-04-acceso-familiar/spec.md) · integración de roles y revocación; transferencia pendiente de aprobación |
+| Administración y moderación | [SPEC-10](../../specs/SPEC-10-administracion-usuarios/spec.md) · [SPEC-09](../../specs/SPEC-09-ventas-moderacion/spec.md) · [pruebas de reautenticación, roles y revocación](../../specs/SPEC-10-administracion-usuarios/tasks.md#cierre-de-seguridad); recepción pública de reportes pendiente |
+
+Los contratos expuestos por Spring se describen en [OpenAPI](../07-sprint-2/openapi/README.md).
+
+El [cierre técnico de la Etapa 5](../../specs/SPEC-11-reportes-ganaderos/tasks.md#cierre-técnico-del-refinamiento) reúne la regresión y los recorridos en Chrome HTTPS. La evidencia cubre atención parcial e idempotente, preferencias personales, coherencia entre filtros y exportaciones, permisos separados, suspensión con revocación y auditoría. El caso de primera contraseña se verificó con Mailpit local y una identidad sintética. Se conservan pendientes Google real y las comprobaciones con dispositivos físicos.
