@@ -20,12 +20,11 @@ type Props = {
   usuarioId: string
   ganaderiaId: string
   animalId: string
-  accessToken: string
   puedeEscribir: boolean
   revisionLocal?: number
   onPendientesLocalesChange?: () => void
-  onSesionInvalida: () => void
-}
+} & ({ soloLocal: true; accessToken?: never; onSesionInvalida?: never }
+  | { soloLocal?: false; accessToken: string; onSesionInvalida: () => void })
 
 const etiquetas: Record<TipoEventoSanitario, string> = {
   VACUNACION: 'Vacunación',
@@ -64,6 +63,7 @@ export function HistorialSanitarioPanel(p: Props) {
   )
 
   async function cargar(tipo = filtro) {
+    if (p.soloLocal) return
     setEstado('carga')
     try {
       setItems(await listarHistorialSanitario(
@@ -75,7 +75,7 @@ export function HistorialSanitarioPanel(p: Props) {
       setEstado('listo')
     } catch (error) {
       setEstado('error')
-      if (error instanceof ErrorSanidad && error.tipo === 'sesion') p.onSesionInvalida()
+      if (error instanceof ErrorSanidad && error.tipo === 'sesion') p.onSesionInvalida?.()
     }
   }
 
@@ -89,7 +89,7 @@ export function HistorialSanitarioPanel(p: Props) {
     }
   }
 
-  useEffect(() => { void cargar(filtro) }, [p.ganaderiaId, p.animalId, p.accessToken, filtro, p.revisionLocal])
+  useEffect(() => { void cargar(filtro) }, [p.ganaderiaId, p.animalId, p.accessToken, filtro, p.revisionLocal, p.soloLocal])
   useEffect(() => { void cargarPendientesLocales() }, [p.usuarioId, p.ganaderiaId, p.animalId, p.revisionLocal])
 
   async function guardarLocal(solicitud: SolicitudEventoSanitario): Promise<boolean> {
@@ -136,7 +136,7 @@ export function HistorialSanitarioPanel(p: Props) {
     setPendiente(solicitud)
     setMensaje('')
     try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (p.soloLocal || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         await guardarLocal(solicitud)
         return
       }
@@ -160,7 +160,7 @@ export function HistorialSanitarioPanel(p: Props) {
                 ? 'Revisa los datos del evento sanitario.'
                 : 'No recibimos confirmación. Puedes reintentar el mismo registro.')
         if (tipo === 'validacion') setPendiente(null)
-        if (tipo === 'sesion') p.onSesionInvalida()
+        if (tipo === 'sesion') p.onSesionInvalida?.()
       }
     } finally {
       ocupado.current = false
@@ -171,14 +171,15 @@ export function HistorialSanitarioPanel(p: Props) {
   return <section className="health-history" aria-label="Historial sanitario">
     <div className="animals-list-heading">
       <h4>Historial sanitario</h4>
-      <label className="form-field">Filtrar por tipo <select value={filtro}
+      {!p.soloLocal && <label className="form-field">Filtrar por tipo <select value={filtro}
         onChange={evento => setFiltro(evento.target.value as typeof filtro)}>
         <option value="">Todos</option>
         {Object.entries(etiquetas).map(([valor, etiqueta]) =>
           <option key={valor} value={valor}>{etiqueta}</option>)}
-      </select></label>
+      </select></label>}
     </div>
-    {estado === 'carga' && <p role="status">Consultando historial sanitario…</p>}
+    {p.soloLocal && <p>El historial confirmado requiere conexión.</p>}
+    {!p.soloLocal && estado === 'carga' && <p role="status">Consultando historial sanitario…</p>}
     {estado === 'error' && <p role="alert">No se pudo cargar el historial sanitario.</p>}
     {estado === 'listo' && items.length === 0
       && <p>Aún no hay eventos sanitarios con este filtro.</p>}

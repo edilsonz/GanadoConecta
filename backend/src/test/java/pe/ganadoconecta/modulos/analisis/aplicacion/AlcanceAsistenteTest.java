@@ -5,6 +5,14 @@ import org.junit.jupiter.api.Test;
 import pe.ganadoconecta.modulos.analisis.aplicacion.ConsultarAsistente.Tema;
 
 class AlcanceAsistenteTest {
+    @Test void acotaUnSeguimientoSinReutilizarCifrasNiAceptarOtroAnimal() {
+        var anterior = ConsultarAsistente.Seguimiento.PESAJE_CONFIRMADO;
+        assertThat(AlcanceAsistente.acotar("¿Cuánto aumentó respecto al anterior?", Tema.PESO, "Killa", anterior))
+                .isEqualTo("¿Cuánto cambió el peso entre los últimos pesajes?");
+        assertThat(AlcanceAsistente.acotar("¿Cuánto aumentó respecto al anterior?", Tema.PESO, "Killa", null)).isNull();
+        assertThat(AlcanceAsistente.acotar("¿Cuánto aumentó respecto al anterior de Luna?", Tema.PESO, "Killa", anterior)).isNull();
+    }
+
     @Test void admitePreguntasDeLaFichaSeleccionadaYNoEnviaElNombreAlMotor() {
         assertThat(AlcanceAsistente.acotar("¿Cuál fue el último pesaje de Luna?", Tema.PESO, "Luna"))
                 .isEqualTo("¿Cuál fue el último pesaje?");

@@ -16,6 +16,7 @@ import pe.ganadoconecta.modulos.ganado.aplicacion.ConsultarFichaAnimal;
 import pe.ganadoconecta.modulos.identidad.aplicacion.RepositorioSesiones;
 import pe.ganadoconecta.modulos.reproduccion.aplicacion.ListarEventosReproductivos;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.ConsultarAgendaSanitaria;
+import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.ListarHistorialSanitario;
 
 @Configuration(proxyBeanMethods = false)
@@ -31,8 +32,9 @@ class AsistenteConfiguracion {
 
     @Bean ConsultarAsistente consultarAsistente(Motor motor, RepositorioSesiones sesiones, Clock reloj,
             AutorizarLecturaGanaderia permisos, ConsultarFichaAnimal ficha, ConsultarAnalisisGanadero analisis,
-            ListarHistorialSanitario sanidad, ListarEventosReproductivos reproduccion, ConsultarAgendaSanitaria agenda) {
-        var fuentes = new FuentesAsistente(permisos, ficha, analisis, sanidad, reproduccion, agenda);
+            ListarHistorialSanitario sanidad, ListarEventosReproductivos reproduccion, ConsultarAgendaSanitaria agenda,
+            ConsultarReportesGanaderos reportes) {
+        var fuentes = new FuentesAsistente(permisos, ficha, analisis, sanidad, reproduccion, agenda, reportes, reloj);
         return new ConsultarAsistente(fuentes, motor, sesiones, reloj);
     }
 }

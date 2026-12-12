@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccesoCuenta } from './AccesoCuenta'
 import {
@@ -119,6 +119,38 @@ describe('Acceso de cuenta', () => {
     expect(bloquearContextosOfflineUsuario).toHaveBeenCalledWith(sesion.usuarioId)
     expect(await esperarFormulario()).toBeInTheDocument()
     expect(localStorage.length).toBe(0)
+  })
+
+  it('descarta una renovación tardía después del cierre y un nuevo acceso', async () => {
+    let entregar!: (resultado: SesionActiva) => void
+    vi.mocked(renovarSesionControlada).mockClear()
+      .mockResolvedValueOnce({ ...sesion, expiresAt: new Date().toISOString() })
+      .mockReturnValueOnce(new Promise(resolve => { entregar = resolve }))
+    const nueva = { ...sesion, usuarioId: 'usuario-2', correo: 'segunda@example.invalid' }
+    vi.mocked(iniciarSesion).mockResolvedValue(nueva)
+    renderAcceso()
+    await screen.findByText(sesion.correo)
+    await waitFor(() => expect(renovarSesionControlada).toHaveBeenCalledTimes(2))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    await esperarFormulario()
+    completarFormulario()
+    fireEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }))
+    await screen.findByText(nueva.correo)
+
+    await act(async () => entregar(sesion))
+    expect(screen.getByText(nueva.correo)).toBeInTheDocument()
+    expect(screen.queryByText(sesion.correo)).not.toBeInTheDocument()
+  })
+
+  it('cierra el acceso local si una renovación corresponde a otra identidad', async () => {
+    vi.mocked(renovarSesionControlada)
+      .mockResolvedValueOnce({ ...sesion, expiresAt: new Date().toISOString() })
+      .mockResolvedValueOnce({ ...sesion, usuarioId: 'usuario-2' })
+    renderAcceso()
+    expect(await esperarFormulario()).toBeInTheDocument()
+    expect(bloquearContextosOfflineUsuario).toHaveBeenCalledWith(sesion.usuarioId)
+    expect(screen.queryByText(sesion.correo)).not.toBeInTheDocument()
   })
 
   it('continúa el cierre al recargar aun cuando el bloqueo offline siga en curso', async () => {

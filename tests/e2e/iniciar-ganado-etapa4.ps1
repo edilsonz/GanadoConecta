@@ -1,14 +1,15 @@
-param([string]$Secretos = (Join-Path $env:USERPROFILE '.ganadoconecta/dev-secrets'), [switch]$ApiDocs, [ValidateSet(4,5)][int]$Etapa = 4)
+param([string]$Secretos = (Join-Path $env:USERPROFILE '.ganadoconecta/dev-secrets'), [switch]$ApiDocs, [ValidateSet(4,5,6)][int]$Etapa = 4, [switch]$IaLocal)
 
 $ErrorActionPreference = 'Stop'
 $raiz = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $frontend = Join-Path $raiz 'frontend'
 $backend = Join-Path $raiz 'backend/target/ganadoconecta-backend-0.1.0-SNAPSHOT.jar'
 $vite = Join-Path $frontend 'node_modules/vite/bin/vite.js'
-$puertoWeb = if ($Etapa -eq 5) { 15193 } else { 15191 }
-$puertoApi = if ($Etapa -eq 5) { 18098 } else { 18096 }
-$puertoPg = if ($Etapa -eq 5) { 15448 } else { 15447 }
-$puertoRedis = if ($Etapa -eq 5) { 16387 } else { 16386 }
+$puertoWeb = 15191 + 2 * ($Etapa - 4)
+$puertoApi = 18096 + 2 * ($Etapa - 4)
+$puertoPg = 15447 + ($Etapa - 4)
+$puertoRedis = 16386 + ($Etapa - 4)
+if ($IaLocal -and $Etapa -ne 6) { throw 'La IA de revisión corresponde a la Etapa 6' }
 $origen = "https://127.0.0.1:$puertoWeb"
 $pg = "gc-etapa$Etapa-pg"
 $redis = "gc-etapa$Etapa-redis"
@@ -49,6 +50,11 @@ $opciones = @{
     DEV_HTTPS_KEY_PATH = (Join-Path $Secretos 'vite-local.key')
     API_PROXY_TARGET = "http://127.0.0.1:$puertoApi"
 }
+if ($IaLocal) {
+    $opciones.GANADOCONECTA_IA_ACTIVA = 'true'
+    $opciones.GANADOCONECTA_IA_PUERTO = '18101'
+    $opciones.GANADOCONECTA_IA_SECRETO = [IO.File]::ReadAllText((Join-Path $local.FullName 'ia.env.local'))
+}
 $anteriores = @{}
 try {
     foreach ($par in $opciones.GetEnumerator()) {
@@ -57,7 +63,7 @@ try {
     }
     $java = Start-Process java.exe -ArgumentList '-jar', ('"' + $jarEnUso + '"') -WorkingDirectory $raiz -PassThru `
         -WindowStyle Hidden -RedirectStandardOutput "$local/boot.log" -RedirectStandardError "$local/boot.err"
-    foreach ($variable in @('POSTGRES_PASSWORD','GANADOCONECTA_JWT_PRIVATE_KEY_PATH')) {
+    foreach ($variable in @('POSTGRES_PASSWORD','GANADOCONECTA_JWT_PRIVATE_KEY_PATH','GANADOCONECTA_IA_SECRETO')) {
         [Environment]::SetEnvironmentVariable($variable, $null, 'Process')
     }
     $web = Start-Process node.exe -ArgumentList ('"' + $vite + '"'), 'preview', '--host', '127.0.0.1',

@@ -2,6 +2,7 @@ import type { RolGanaderia } from '../features/ganaderias/ganaderiasApi'
 import {
   abrirBaseOffline,
   ALMACEN_CONTEXTOS,
+  ALMACEN_FICHAS_PREPARADAS,
   INDICE_CONTEXTOS_USUARIO,
   NOMBRE_BASE_OFFLINE,
 } from './indexedDbOffline'
@@ -266,7 +267,7 @@ function mutarContexto(
   ) => RegistroContextoOffline | null,
 ): Promise<RegistroContextoOffline | null> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_CONTEXTOS, 'readwrite')
+    const transaccion = db.transaction([ALMACEN_CONTEXTOS, ALMACEN_FICHAS_PREPARADAS], 'readwrite')
     const almacen = transaccion.objectStore(ALMACEN_CONTEXTOS)
     let resultado: RegistroContextoOffline | null = null
     let finalizada = false
@@ -287,6 +288,7 @@ function mutarContexto(
       const actual = consulta.result as RegistroContextoOffline | undefined
       resultado = transformar(actual ?? null)
       if (resultado) almacen.put(resultado)
+      if (resultado?.estado === 'BLOQUEADO') transaccion.objectStore(ALMACEN_FICHAS_PREPARADAS).delete(clave)
     }
   })
 }
@@ -297,7 +299,7 @@ function bloquearContextosUsuario(
   ahora: () => Date,
 ): Promise<number> {
   return new Promise((resolve, reject) => {
-    const transaccion = db.transaction(ALMACEN_CONTEXTOS, 'readwrite')
+    const transaccion = db.transaction([ALMACEN_CONTEXTOS, ALMACEN_FICHAS_PREPARADAS], 'readwrite')
     const almacen = transaccion.objectStore(ALMACEN_CONTEXTOS)
     let cantidad = 0
     let finalizada = false
@@ -319,6 +321,7 @@ function bloquearContextosUsuario(
       cantidad = contextos.length
       const instante = ahora().toISOString()
       for (const contexto of contextos) {
+        transaccion.objectStore(ALMACEN_FICHAS_PREPARADAS).delete(contexto.clave)
         almacen.put({
           ...contexto,
           estado: 'REQUIERE_REVALIDACION',

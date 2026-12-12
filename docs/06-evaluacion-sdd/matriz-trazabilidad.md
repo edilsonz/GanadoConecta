@@ -76,3 +76,14 @@ La existencia de diagramas PNG no demuestra que reflejen las decisiones nuevas.
 Los contratos expuestos por Spring se describen en [OpenAPI](../07-sprint-2/openapi/README.md).
 
 El [cierre técnico de la Etapa 5](../../specs/SPEC-11-reportes-ganaderos/tasks.md#cierre-técnico-del-refinamiento) reúne la regresión y los recorridos en Chrome HTTPS. La evidencia cubre atención parcial e idempotente, preferencias personales, coherencia entre filtros y exportaciones, permisos separados, suspensión con revocación y auditoría. El caso de primera contraseña se verificó con Mailpit local y una identidad sintética. Se conservan pendientes Google real y las comprobaciones con dispositivos físicos.
+
+### Etapa 6 de la versión final
+
+| Alcance | Contrato y evidencia |
+|---|---|
+| RF08, RF09 y RF19 | [SPEC-12](../../specs/SPEC-12-analisis-alertas-asistente/tasks.md#validación-etapa-6). Asistente contextual con FastAPI y Ollama, 109 casos sintéticos en dos bancos, 71 de inferencia. Se conserva desactivado el corpus general. |
+| RF17 y SPEC-01 CA04–CA16 aplicables | [Validaciones offline](../../specs/SPEC-01-registro-ganado-offline/tasks.md#validaciones-finales-de-etapa-6). Copia privada y cola V5, migración por ámbito, alta provisional, descartes y recibos exactos. Chrome verificó caducidad, rotación, suspensión, revocación, cambio de cuenta y ganadería, reintento entre pestañas y actualización PWA con un envío en curso. |
+| Sanidad y peso | [SPEC-02](../../specs/SPEC-02-seguimiento-sanitario/tasks.md#consolidación-etapa-6) · [SPEC-05](../../specs/SPEC-05-historial-peso/tasks.md#pesajes-offline-de-la-etapa-6). La cola compartida conserva sobres y recibos. Los registros pendientes no se agregan a resultados confirmados. |
+| Seguridad y regresión | 236 pruebas Maven con PostgreSQL y Redis aislados y 290 Vitest. TypeScript, build PWA, OpenAPI y Compose verificados. Se conserva la evidencia previa de 11 Jest y 8 Python. Permanece intacto Flyway V1–V28. |
+
+La matriz cubre escenarios acotados. Quedan la cuota real de IndexedDB, la evaluación de accesibilidad con dispositivos y ayudas reales y la validación externa. La inferencia local no se exige en CI. Los ámbitos históricos pendientes de migración mantienen su formato anterior.

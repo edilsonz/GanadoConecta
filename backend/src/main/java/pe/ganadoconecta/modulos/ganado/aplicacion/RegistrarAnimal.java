@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import pe.ganadoconecta.modulos.ganado.dominio.Animal;
 import pe.ganadoconecta.modulos.ganado.dominio.EstadoAnimal;
@@ -32,6 +33,18 @@ public final class RegistrarAnimal {
         this.reloj = Objects.requireNonNull(reloj);
     }
 
+    public Optional<ResultadoRegistroAnimal> consultarRecibo(SolicitudRegistroAnimal solicitud,
+            UUID actorUsuarioId, UUID actorSesionId) {
+        Instant ahora = reloj.instant().truncatedTo(ChronoUnit.MICROS);
+        byte[] huella = calculadorHuella.calcular(solicitud, actorUsuarioId);
+        return unidadDeTrabajo.ejecutar(() -> {
+            autorizador.autorizar(actorUsuarioId, actorSesionId,
+                    solicitud.ganaderiaId().valor(), PermisoGanaderia.ESCRIBIR, ahora);
+            Animal animal = construirAnimal(solicitud, actorUsuarioId, ahora);
+            return repositorio.consultarRecibo(animal, solicitud.operacionId(), actorUsuarioId, huella);
+        });
+    }
+
     public ResultadoRegistroAnimal ejecutar(SolicitudRegistroAnimal solicitud,
             UUID actorUsuarioId, UUID actorSesionId) {
         Objects.requireNonNull(solicitud);
@@ -44,10 +57,14 @@ public final class RegistrarAnimal {
         return unidadDeTrabajo.ejecutar(() -> {
             autorizador.autorizar(actorUsuarioId, actorSesionId,
                     solicitud.ganaderiaId().valor(), PermisoGanaderia.ESCRIBIR, ahora);
-            Animal animal = new Animal(solicitud.animalId(), solicitud.ganaderiaId(),
-                    solicitud.datos(), EstadoAnimal.ACTIVO, 1, actorUsuarioId, ahora);
+            Animal animal = construirAnimal(solicitud, actorUsuarioId, ahora);
             return repositorio.registrar(animal, solicitud.operacionId(),
                     actorUsuarioId, huella, solicitud.schemaVersion());
         });
+    }
+
+    private static Animal construirAnimal(SolicitudRegistroAnimal solicitud, UUID actor, Instant ahora) {
+        return new Animal(solicitud.animalId(), solicitud.ganaderiaId(), solicitud.datos(),
+                EstadoAnimal.ACTIVO, 1, actor, ahora);
     }
 }

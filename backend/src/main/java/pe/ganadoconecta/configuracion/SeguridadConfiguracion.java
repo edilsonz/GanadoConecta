@@ -107,13 +107,17 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ganaderias").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/recibo",
+                                "/api/v1/ganaderias/*/animales/*/vacunaciones/recibo",
+                                "/api/v1/ganaderias/*/animales/*/eventos-sanitarios/recibo").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ganaderias/*/animales/*/pesos",
                                 "/api/v1/ganaderias/*/reportes", "/api/v1/ganaderias/*/reportes/resumen",
                                 "/api/v1/ganaderias/*/reportes/exportaciones/*",
                                 "/api/v1/ganaderias/*/analisis",
                                 "/api/v1/ganaderias/*/alertas").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/asistente").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/*/pesos").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ganaderias/*/animales/*/pesos",
+                                "/api/v1/ganaderias/*/animales/*/pesos/recibo").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ganaderias/*/familia").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitaciones/aceptar",
                                 "/api/v1/ganaderias/*/familia/invitaciones").authenticated()

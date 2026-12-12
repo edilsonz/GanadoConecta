@@ -73,3 +73,9 @@ El refinamiento UX de SPEC-14 conserva rutas, respuestas, cuerpos y controles de
 ## Extensiones de la Etapa 5
 
 La documentación en vivo incluye cambios de agenda, preferencias de avisos, exportaciones binarias privadas, ciclo de cuentas e inventario de moderación. En la revisión aislada con `-Etapa 5 -ApiDocs`, Spring sirve el contrato en `http://127.0.0.1:18098/v3/api-docs`. La aplicación exige HTTPS en Vite y HTTP solo en el backend de loopback. El contrato también describe la emisión de autorizaciones breves de SPEC-10 y SPEC-09, las mutaciones que las consumen y la cabecera `Retry-After`.
+
+## Extensiones de la Etapa 6
+
+El contrato Spring documenta cuatro consultas de recibo exacto con POST, para altas, pesajes, vacunaciones y eventos sanitarios. El cuerpo conserva la operación original y el backend coteja el actor, la ganadería, el recurso, el tipo de operación y su contenido canónico. Se devuelve el recibo original si coincide todo, o 404 si no existe una coincidencia accesible. Estos POST no crean ni modifican registros y requieren JWT de sesión vigente, membresía de escritura, origen admitido y CSRF. [Contrato Spring](spring.json).
+
+FastAPI conserva el contrato interno y el asistente se conecta a él mediante Spring Boot. CI valida el esquema y el adaptador sin descargar Qwen. La [evidencia de los bancos](../../../specs/SPEC-12-analisis-alertas-asistente/tasks.md#validación-etapa-6) corresponde a inferencia local con Ollama.

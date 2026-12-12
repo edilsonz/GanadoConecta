@@ -52,7 +52,7 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.VerificarGoogle;
     "ganadoconecta.cuentas.modo=mailpit",
     "ganadoconecta.cuentas.clave-inicial-por-correo=true",
     "ganadoconecta.cuentas.smtp-host=127.0.0.1",
-    "ganadoconecta.cuentas.smtp-port=11025",
+    "ganadoconecta.cuentas.smtp-port=${ETAPA_MAILPIT_SMTP_PORT:11025}",
     "ganadoconecta.cuentas.base-publica=https://127.0.0.1:15186",
     "ganadoconecta.cuentas.remitente=notificaciones@ganadoconecta.invalid",
     "ganadoconecta.seguridad.origen-permitido=https://127.0.0.1:15186",
@@ -66,7 +66,8 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.VerificarGoogle;
 class ClaveInicialCorreoPostgresIntegrationTest extends SoporteJwtPostgres {
     private static final String BASE = "/api/v1/cuenta/contrasena/establecer";
     private static final String ORIGEN = "https://127.0.0.1:15186";
-    private static final String MAILPIT = "http://127.0.0.1:18025";
+    private static final String MAILPIT = "http://127.0.0.1:"
+            + System.getenv().getOrDefault("ETAPA_MAILPIT_HTTP_PORT", "18025");
     private static final Pattern ENLACE = Pattern.compile(
             Pattern.quote(ORIGEN) + "/#clave-inicial-correo[?]token=([A-Za-z0-9_-]{43})");
 

@@ -22,10 +22,11 @@ function periodoInicial(): FiltrosReporte {
   return { desde: desde.toISOString().slice(0, 10), hasta, animalId: '' }
 }
 
-function useConsulta<T>(cargar: () => Promise<T>, onSesionInvalida: () => void, nombre: string) {
+function useConsulta<T>(cargar: () => Promise<T>, onSesionInvalida: () => void, nombre: string, habilitada: boolean) {
   const [intento, setIntento] = useState(0)
   const [respuesta, setRespuesta] = useState<{ cargar: typeof cargar; intento: number; datos?: T; error?: string }>()
   useEffect(() => {
+    if (!habilitada) return
     let vigente = true
     cargar().then(datos => {
       if (vigente) setRespuesta({ cargar, intento, datos })
@@ -37,7 +38,7 @@ function useConsulta<T>(cargar: () => Promise<T>, onSesionInvalida: () => void, 
       setRespuesta({ cargar, intento, error })
     })
     return () => { vigente = false }
-  }, [cargar, intento, nombre, onSesionInvalida])
+  }, [cargar, intento, nombre, onSesionInvalida, habilitada])
   const actual = respuesta?.cargar === cargar && respuesta.intento === intento ? respuesta : undefined
   return { datos: actual?.datos, error: actual?.error, actualizar: () => setIntento(n => n + 1) }
 }
@@ -87,9 +88,9 @@ function Resultados({ datos, animal }: { datos: Analisis; animal: string }) {
   </>
 }
 
-type Props = { ganaderiaId: string; token: string; onSesionInvalida: () => void }
+type Props = { ganaderiaId: string; ganaderiaNombre?: string; token: string; onSesionInvalida: () => void; solo?: 'analisis' | 'asistente' }
 
-export function AnalisisPanel({ ganaderiaId, token, onSesionInvalida }: Props) {
+export function AnalisisPanel({ ganaderiaId, ganaderiaNombre, token, onSesionInvalida, solo = 'analisis' }: Props) {
   const [filtros, setFiltros] = useState(periodoInicial)
   const [aplicados, setAplicados] = useState(filtros)
   const [errorFechas, setErrorFechas] = useState(false)
@@ -100,8 +101,8 @@ export function AnalisisPanel({ ganaderiaId, token, onSesionInvalida }: Props) {
   const [errorAnimales, setErrorAnimales] = useState(false)
   const consultar = useCallback(() => consultarAnalisis(ganaderiaId, token, aplicados), [ganaderiaId, token, aplicados])
   const avisos = useCallback(() => consultarAlertas(ganaderiaId, token), [ganaderiaId, token])
-  const analisis = useConsulta(consultar, onSesionInvalida, 'el análisis')
-  const alertas = useConsulta(avisos, onSesionInvalida, 'las alertas')
+  const analisis = useConsulta(consultar, onSesionInvalida, 'el análisis', solo === 'analisis')
+  const alertas = useConsulta(avisos, onSesionInvalida, 'las alertas', solo === 'analisis')
 
   useEffect(() => {
     let vigente = true
@@ -129,12 +130,12 @@ export function AnalisisPanel({ ganaderiaId, token, onSesionInvalida }: Props) {
   }
 
   return <section className="analisis-panel" aria-labelledby="analisis-titulo">
-    <h2 id="analisis-titulo">Análisis y alertas</h2>
+    <h2 id="analisis-titulo">{solo === 'asistente' ? 'Contexto de la conversación' : 'Análisis y alertas'}</h2>
     <div className="analisis-workspace">
     <div className="analisis-resumen">
     <section className="analisis-tarjeta" aria-labelledby="analisis-datos">
-      <h3 id="analisis-datos">Análisis descriptivo</h3>
-      <p>Estadísticas de registros confirmados. Los hallazgos describen lo registrado y no predicen resultados futuros.</p>
+      <h3 id="analisis-datos">{solo === 'asistente' ? 'Animal y período' : 'Análisis descriptivo'}</h3>
+      {solo === 'analisis' && <p>Estadísticas de registros confirmados. Los hallazgos describen lo registrado y no predicen resultados futuros.</p>}
       <form className="analisis-filtros" onSubmit={aplicar}>
         <label className="form-field">Desde<input type="date" required value={filtros.desde}
           onChange={e => setFiltros({ ...filtros, desde: e.target.value })} /></label>
@@ -145,7 +146,7 @@ export function AnalisisPanel({ ganaderiaId, token, onSesionInvalida }: Props) {
           <option value="">Todos los animales</option>
           {animales.map(a => <option key={a.animalId} value={a.animalId}>{a.nombre || a.areteFrente || a.animalId}</option>)}
         </select></label>
-        <button className="button button-primary">Consultar análisis</button>
+        <button className="button button-primary">{solo === 'asistente' ? 'Aplicar contexto' : 'Consultar análisis'}</button>
       </form>
       {errorFechas && <p role="alert">«Desde» debe ser anterior o igual a «Hasta».</p>}
       {cargandoAnimales && <p role="status">Cargando lista de animales…</p>}
@@ -153,27 +154,27 @@ export function AnalisisPanel({ ganaderiaId, token, onSesionInvalida }: Props) {
       {(cursor || errorAnimales) && <button type="button" className="button button-outline" disabled={cargandoAnimales}
         onClick={() => setPagina(errorAnimales ? { ...pagina } : { cursor: cursor ?? undefined })}>
         {errorAnimales ? 'Reintentar lista' : 'Cargar más animales'}</button>}
-      {analisis.error ? <p role="alert">{analisis.error}</p> : analisis.datos
+      {solo === 'analisis' && (analisis.error ? <p role="alert">{analisis.error}</p> : analisis.datos
         ? <Resultados datos={analisis.datos} animal={aplicados.animalId} />
-        : <p role="status">Consultando registros…</p>}
+        : <p role="status">Consultando registros…</p>)}
     </section>
-    <section className="analisis-tarjeta" aria-labelledby="analisis-alertas">
+    {solo === 'analisis' && <section className="analisis-tarjeta" aria-labelledby="analisis-alertas">
       <h3 id="analisis-alertas">Alertas de seguimiento</h3>
       <p>Fuente: calendario sanitario. Se muestran actividades de hoy y vencidas.</p>
       <button type="button" className="button button-outline" onClick={alertas.actualizar}>Actualizar alertas</button>
       {alertas.error ? <p role="alert">{alertas.error}</p> : !alertas.datos ? <p role="status">Consultando alertas…</p> : <>
         <p>Fecha de corte: <time>{alertas.datos.fechaCorte}</time> (Lima).</p>
-        {alertas.datos.avisos.length === 0 ? <p>No hay actividades de hoy o vencidas por atender.</p> :
+        {alertas.datos.avisos.length === 0 ? <p>No hay actividades por atender en tu ventana de avisos.</p> :
           <ul className="analisis-avisos">{alertas.datos.avisos.map(aviso => <li key={aviso.actividadId}>
-            <strong>{aviso.estado === 'VENCIDA' ? 'Vencida' : 'Para hoy'} · {tiposActividad[aviso.tipo]}</strong>
+            <strong>{aviso.estado === 'VENCIDA' ? 'Vencida' : aviso.estado === 'PROXIMA' ? 'Próxima' : 'Para hoy'} · {tiposActividad[aviso.tipo]}</strong>
             <p><time>{aviso.fechaPrevista}</time> · {aviso.descripcion}</p>
           </li>)}</ul>}
       </>}
-    </section>
+    </section>}
     </div>
-    <AsistentePanel key={`${ganaderiaId}:${aplicados.animalId}:${aplicados.desde}:${aplicados.hasta}`}
-      ganaderiaId={ganaderiaId} token={token} filtros={aplicados} onSesionInvalida={onSesionInvalida}
-      animal={aplicados.animalId ? animales.find(a => a.animalId === aplicados.animalId)?.nombre || 'Animal seleccionado' : ''} />
+    {solo === 'asistente' && <AsistentePanel key={`${ganaderiaId}:${aplicados.animalId}:${aplicados.desde}:${aplicados.hasta}`}
+      ganaderiaId={ganaderiaId} ganaderiaNombre={ganaderiaNombre} token={token} filtros={aplicados} onSesionInvalida={onSesionInvalida}
+      animal={aplicados.animalId ? animales.find(a => a.animalId === aplicados.animalId)?.nombre || 'Animal seleccionado' : ''} />}
     </div>
   </section>
 }

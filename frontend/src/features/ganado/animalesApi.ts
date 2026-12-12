@@ -264,8 +264,9 @@ async function enviarRegistro(
   accessToken: string,
   tokenCsrf: string,
   signal?: AbortSignal,
+  consultarRecibo = false,
 ) {
-  return fetch(`/api/v1/ganaderias/${encodeURIComponent(ganaderiaId)}/animales`, {
+  return fetch(`/api/v1/ganaderias/${encodeURIComponent(ganaderiaId)}/animales${consultarRecibo ? '/recibo' : ''}`, {
     method: 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
@@ -280,26 +281,41 @@ async function enviarRegistro(
   })
 }
 
-export async function registrarAnimal(
+async function solicitarRegistro(
   ganaderiaId: string,
   solicitud: SolicitudRegistroAnimalCompatible,
   accessToken: string,
   signal?: AbortSignal,
-): Promise<ResultadoRegistroAnimal> {
+  consultarRecibo = false,
+): Promise<ResultadoRegistroAnimal | null> {
   try {
     let tokenCsrf = await obtenerTokenCsrf(signal)
-    let response = await enviarRegistro(ganaderiaId, solicitud, accessToken, tokenCsrf, signal)
+    let response = await enviarRegistro(ganaderiaId, solicitud, accessToken, tokenCsrf, signal, consultarRecibo)
     let body = await leerJson(response)
     if (response.status === 403 && codigoError(body) === 'CSRF_INVALIDO') {
       tokenCsrf = await obtenerTokenCsrf(signal)
-      response = await enviarRegistro(ganaderiaId, solicitud, accessToken, tokenCsrf, signal)
+      response = await enviarRegistro(ganaderiaId, solicitud, accessToken, tokenCsrf, signal, consultarRecibo)
       body = await leerJson(response)
     }
-    if ((response.status === 200 || response.status === 201) && esResultado(body, solicitud)) {
+    if (consultarRecibo && response.status === 404) return null
+    if ((response.status === 200 || (!consultarRecibo && response.status === 201)) && esResultado(body, solicitud)
+      && (!consultarRecibo || body.resultado === 'REPROCESADO')) {
       return body
     }
     interpretarError(response, body)
   } catch (error) {
     convertirError(error)
   }
+}
+
+export async function registrarAnimal(ganaderiaId: string, solicitud: SolicitudRegistroAnimalCompatible,
+  accessToken: string, signal?: AbortSignal): Promise<ResultadoRegistroAnimal> {
+  const resultado = await solicitarRegistro(ganaderiaId, solicitud, accessToken, signal)
+  if (!resultado) throw new ErrorAnimal('servicio')
+  return resultado
+}
+
+export function consultarReciboAnimal(ganaderiaId: string, solicitud: SolicitudRegistroAnimalCompatible,
+  accessToken: string, signal?: AbortSignal): Promise<ResultadoRegistroAnimal | null> {
+  return solicitarRegistro(ganaderiaId, solicitud, accessToken, signal, true)
 }

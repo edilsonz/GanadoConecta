@@ -23,6 +23,10 @@ final class AlcanceAsistente {
     private AlcanceAsistente() {}
 
     static String acotar(String pregunta, Tema tema, String nombre) {
+        return acotar(pregunta, tema, nombre, null);
+    }
+
+    static String acotar(String pregunta, Tema tema, String nombre, ConsultarAsistente.Seguimiento seguimiento) {
         String texto = normalizarNombre(pregunta).replaceFirst("^¿\\s*", "").replaceFirst("\\s*\\?$", "");
         String ambito = sinTildes(texto);
         if (ambito.contains("otra ganaderia") || ambito.contains("otro animal")) return null;
@@ -30,13 +34,15 @@ final class AlcanceAsistente {
             String nombreSeleccionado = normalizarNombre(nombre);
             String sujetoSeleccionado = " (?:de|del animal|para) " + Pattern.quote(nombreSeleccionado);
             texto = texto.replaceFirst(sujetoSeleccionado + "(?=$| entre )", "");
-            if (tema == Tema.PESO && (texto.equals("cuánto pesa " + nombreSeleccionado)
-                    || texto.equals("cuanto pesa " + nombreSeleccionado))) texto = "cuanto pesa";
+            if (tema == Tema.PESO && texto.matches(
+                    "(cuánto|cuanto) pesa (actualmente )?" + Pattern.quote(nombreSeleccionado))) texto = "cuanto pesa";
         }
         texto = sinTildes(texto);
         // Solo se envía al modelo una consulta acotada, sin referencias libres a otros sujetos.
         return switch (tema) {
-            case PESO -> preguntaPeso(texto);
+            case PESO -> preguntaPeso(texto, seguimiento);
+            case INVENTARIO -> texto.matches("cuantos (animales|bovinos)( hay| tengo| estan registrados)?|como se distribuye (el |mi )?ganado|cual es (el |mi )?inventario")
+                    ? "¿Cuál es el inventario actual?" : null;
             case SANIDAD -> SANIDAD.matcher(texto).matches()
                     ? "¿Qué eventos sanitarios constan del animal seleccionado?" : null;
             case REPRODUCCION -> REPRODUCCION.matcher(texto).matches()
@@ -46,7 +52,15 @@ final class AlcanceAsistente {
         };
     }
 
-    private static String preguntaPeso(String texto) {
+    private static String preguntaPeso(String texto, ConsultarAsistente.Seguimiento seguimiento) {
+        if (seguimiento == ConsultarAsistente.Seguimiento.PESAJE_CONFIRMADO
+                && texto.matches("(y )?cuanto (aumento|subio|bajo|cambio)( respecto (al|del) (peso )?anterior)?|y (la variacion|la diferencia)")) {
+            return "¿Cuánto cambió el peso entre los últimos pesajes?";
+        }
+        if (seguimiento == ConsultarAsistente.Seguimiento.PESAJE_CONFIRMADO
+                && texto.matches("(y )?(cual (fue|era) )?(el )?(peso |pesaje )?anterior")) {
+            return "¿Cuáles son los dos últimos pesajes?";
+        }
         if (VARIACION.matcher(texto).matches()) return "¿Cuánto cambió el peso entre los últimos pesajes?";
         if (DOS_PESAJES.matcher(texto).matches()) return "¿Cuáles son los dos últimos pesajes?";
         if (ULTIMO_PESAJE.matcher(texto).matches()) return "¿Cuál fue el último pesaje?";

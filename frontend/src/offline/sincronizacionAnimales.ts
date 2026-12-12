@@ -24,6 +24,7 @@ import {
   AlmacenEventosSanitariosPendientesIndexedDb,
   type ConfirmacionSanitariaLocal,
   type EventoSanitarioPendienteLocal,
+  type SolicitudPesoLocal,
 } from './eventosSanitariosPendientesDb'
 import {
   registrarEventoSanitario,
@@ -37,6 +38,8 @@ import {
   type SolicitudVacunacion,
 } from '../features/sanidad/vacunacionesApi'
 import type { SesionActiva } from '../features/cuenta/sesionApi'
+
+import { enviarPesajeCola } from '../features/produccion/pesosApi'
 
 const DURACION_LEASE_MS = 60_000
 const TIMEOUT_HTTP_MS = 20_000
@@ -88,11 +91,12 @@ type TipoOperacionSincronizable =
   | 'CREAR_ANIMAL'
   | 'REGISTRAR_VACUNACION'
   | 'REGISTRAR_EVENTO_SANITARIO'
+  | 'REGISTRAR_PESO'
 
 type OperacionSincronizable =
   | { tipoOperacion: 'CREAR_ANIMAL'; dato: OperacionPendienteLocal }
   | { tipoOperacion: 'REGISTRAR_VACUNACION'; dato: EventoSanitarioPendienteLocal }
-  | { tipoOperacion: 'REGISTRAR_EVENTO_SANITARIO'; dato: EventoSanitarioPendienteLocal }
+  | { tipoOperacion: 'REGISTRAR_EVENTO_SANITARIO' | 'REGISTRAR_PESO'; dato: EventoSanitarioPendienteLocal }
 
 type ConBloqueo = <T>(nombre: string, accion: () => Promise<T>) => Promise<T>
 
@@ -380,6 +384,10 @@ export class ServicioSincronizacionAnimales {
         signal,
       )
     }
+    if (operacion.tipoOperacion === 'REGISTRAR_PESO') {
+      return enviarPesajeCola(ambito.ganaderiaId, operacion.dato.animalId, accessToken,
+        operacion.dato.payload as SolicitudPesoLocal, signal)
+    }
     return this.registrarEvento(
       ambito.ganaderiaId,
       operacion.dato.animalId,
@@ -466,7 +474,7 @@ export class ServicioSincronizacionAnimales {
         ...sanitarias.map(dato => ({
           tipoOperacion: dato.clase === 'VACUNACION'
             ? 'REGISTRAR_VACUNACION' as const
-            : 'REGISTRAR_EVENTO_SANITARIO' as const,
+            : dato.clase === 'PESAJE' ? 'REGISTRAR_PESO' as const : 'REGISTRAR_EVENTO_SANITARIO' as const,
           dato,
         })),
       ].sort((a, b) => a.dato.creadoEnLocal.localeCompare(b.dato.creadoEnLocal))

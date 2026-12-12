@@ -85,7 +85,7 @@ describe('contextos de autorización offline en IndexedDB', () => {
     let ahora = new Date('2026-11-19T15:01:00Z')
     const nombreBase = 'vencimiento-con-cola'
     const contextos = crearAlmacen(fabrica, () => ahora, nombreBase)
-    const operaciones = new AlmacenOperacionesPendientesIndexedDb({
+    const operaciones = new AlmacenOperacionesPendientesIndexedDb({ formatoHistorico: true,
       indexedDB: fabrica.factory,
       nombreBase,
       ahora: () => ahora,

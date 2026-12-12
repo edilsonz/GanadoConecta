@@ -26,6 +26,8 @@ import pe.ganadoconecta.modulos.identidad.aplicacion.AccesoGanaderiaDenegadoExce
 import pe.ganadoconecta.modulos.identidad.aplicacion.PersistenciaIdentidadException;
 import pe.ganadoconecta.modulos.reportes.aplicacion.ConsultarReportesGanaderos.Periodo;
 import pe.ganadoconecta.modulos.sanidad.aplicacion.PersistenciaSanitariaException;
+import pe.ganadoconecta.modulos.sanidad.aplicacion.GestionarPlanificacion;
+import pe.ganadoconecta.modulos.identidad.aplicacion.SesionNoValidaException;
 
 @RestController
 @RequestMapping("/api/v1/ganaderias/{ganaderiaId}")
@@ -33,7 +35,12 @@ import pe.ganadoconecta.modulos.sanidad.aplicacion.PersistenciaSanitariaExceptio
 class AnalisisControlador {
     private final ConsultarAnalisisGanadero consulta;
 
-    AnalisisControlador(ConsultarAnalisisGanadero consulta) { this.consulta = consulta; }
+    private final GestionarPlanificacion planificacion;
+
+    AnalisisControlador(ConsultarAnalisisGanadero consulta, GestionarPlanificacion planificacion) {
+        this.consulta = consulta;
+        this.planificacion = planificacion;
+    }
 
     @GetMapping("/analisis")
     ResponseEntity<Analisis> analizar(@PathVariable UUID ganaderiaId,
@@ -52,8 +59,12 @@ class AnalisisControlador {
     ResponseEntity<Alertas> alertas(@PathVariable UUID ganaderiaId, @RequestParam MultiValueMap<String, String> parametros,
             @AuthenticationPrincipal IdentidadAutenticada identidad) {
         if (!parametros.isEmpty()) throw new IllegalArgumentException();
-        return respuesta(200, consulta.alertas(identidad.usuarioId(), ganaderiaId));
+        int dias = planificacion.recordatorio(identidad.usuarioId(), identidad.sesionId(), ganaderiaId, null);
+        return respuesta(200, consulta.alertas(identidad.usuarioId(), ganaderiaId, dias));
     }
+
+    @ExceptionHandler(SesionNoValidaException.class)
+    ResponseEntity<Void> sesion() { return respuesta(401, null); }
 
     @ExceptionHandler(AccesoGanaderiaDenegadoException.class)
     ResponseEntity<Void> denegado() { return respuesta(403, null); }

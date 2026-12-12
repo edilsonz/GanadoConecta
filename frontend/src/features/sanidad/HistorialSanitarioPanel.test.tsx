@@ -36,6 +36,21 @@ describe('Historial sanitario',()=>{
   expect(screen.getByRole('region',{name:'Eventos sanitarios pendientes'})).toHaveTextContent('Hecho local')
   expect(registrarEventoSanitario).not.toHaveBeenCalled()
  })
+ it('el panel local de la ficha preparada usa la cola sin sesión ni consultas HTTP',async()=>{
+  vi.mocked(guardarEventoSanitarioPendienteAutorizado).mockImplementation(async(ambito,animalId,payload)=>({
+    autorizacion:'AUTORIZADA_ESCRITURA',operacion:{...ambito,animalId,payload,clase:'EVENTO_SANITARIO',operationId:payload.operationId,eventId:payload.eventId,
+      estado:'PENDIENTE',ultimoError:null,creadoEnLocal:'2026-12-12T00:00:00Z',actualizadoEnLocal:'2026-12-12T00:00:00Z',
+      intentos:0,leaseId:null,leaseHasta:null,confirmacion:null},
+  }))
+  render(<HistorialSanitarioPanel soloLocal usuarioId="u" ganaderiaId="g" animalId="a" puedeEscribir/>)
+  expect(screen.getByText('El historial confirmado requiere conexión.')).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Fecha *'),{target:{value:'2026-01-02'}})
+  fireEvent.change(screen.getByLabelText('Descripción del hecho *'),{target:{value:'Hecho local sintético'}})
+  fireEvent.click(screen.getByText('Guardar evento sanitario'))
+  expect(await screen.findByText(/Evento guardado en este dispositivo/)).toBeVisible()
+  expect(listarHistorialSanitario).not.toHaveBeenCalled()
+  expect(registrarEventoSanitario).not.toHaveBeenCalled()
+ })
  it('no convierte un fallo HTTP temporal en un pendiente offline',async()=>{
   vi.mocked(registrarEventoSanitario).mockRejectedValueOnce(new Error('servidor'))
   render(<HistorialSanitarioPanel {...p}/>);await screen.findByText('Aún no hay eventos sanitarios con este filtro.')

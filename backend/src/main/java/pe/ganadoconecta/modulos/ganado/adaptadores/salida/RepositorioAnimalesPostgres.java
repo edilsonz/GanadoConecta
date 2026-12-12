@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -74,13 +75,27 @@ public final class RepositorioAnimalesPostgres implements RepositorioAnimales {
                 areteCoincidente);
     }
 
+    @Override
+    public Optional<ResultadoRegistroAnimal> consultarRecibo(Animal animal, OperacionId operacionId,
+            UUID actorUsuarioId, byte[] huella) {
+        exigirTransaccion();
+        try {
+            return Optional.of(reprocesarSiCoincide(animal, operacionId, actorUsuarioId, huella));
+        } catch (ConflictoRegistroAnimalException e) {
+            return Optional.empty();
+        } catch (DataAccessException e) {
+            throw new PersistenciaAnimalException(e);
+        }
+    }
+
     private ResultadoRegistroAnimal reprocesarSiCoincide(Animal animal,
             OperacionId operacionId, UUID actorUsuarioId, byte[] huella) {
         List<OperacionGuardada> guardadas = jdbc.query("""
                 SELECT ganaderia_id, actor_usuario_id, animal_id, huella_sha256,
                        version_creada, confirmado_en, arete_coincidente
                 FROM ganado.operacion_confirmada
-                WHERE operacion_id = ?
+                WHERE operacion_id = ? AND ganaderia_id = ? AND actor_usuario_id = ?
+                  AND animal_id = ? AND tipo = 'CREAR_ANIMAL'
                 FOR UPDATE
                 """, (resultado, fila) -> new OperacionGuardada(
                         resultado.getObject("ganaderia_id", UUID.class),
@@ -90,7 +105,7 @@ public final class RepositorioAnimalesPostgres implements RepositorioAnimales {
                         resultado.getLong("version_creada"),
                         resultado.getObject("confirmado_en", OffsetDateTime.class),
                         resultado.getBoolean("arete_coincidente")),
-                operacionId.valor());
+                operacionId.valor(), animal.ganaderiaId().valor(), actorUsuarioId, animal.id().valor());
         if (guardadas.size() != 1 || !guardadas.getFirst().coincide(
                 animal, actorUsuarioId, huella)) {
             throw new ConflictoRegistroAnimalException();

@@ -63,19 +63,31 @@ public final class RepositorioVacunacionesPostgres implements RepositorioVacunac
         }
     }
 
+    @Override
+    public ResultadoVacunacion consultarRecibo(Vacunacion v, UUID operationId, byte[] huella) {
+        try {
+            return reprocesar(v, operationId, huella);
+        } catch (ConflictoSanitarioException e) {
+            return null;
+        } catch (DataAccessException e) {
+            throw new PersistenciaSanitariaException(e);
+        }
+    }
+
     private ResultadoVacunacion reprocesar(Vacunacion v, UUID operationId, byte[] huella) {
         List<Operacion> operaciones = jdbc.query("""
                 SELECT ganaderia_id, animal_id, evento_id, actor_usuario_id,
                        tipo, huella_sha256, confirmado_en
                 FROM sanidad.operacion_confirmada
-                WHERE operacion_id = ? FOR UPDATE
+                WHERE operacion_id = ? AND ganaderia_id = ? AND animal_id = ? AND evento_id = ?
+                    AND actor_usuario_id = ? AND tipo = 'REGISTRAR_VACUNACION' FOR UPDATE
                 """, (rs, row) -> new Operacion(
                         rs.getObject("ganaderia_id", UUID.class),
                         rs.getObject("animal_id", UUID.class),
                         rs.getObject("evento_id", UUID.class),
                         rs.getObject("actor_usuario_id", UUID.class),
                         rs.getString("tipo"), rs.getBytes("huella_sha256"),
-                        rs.getObject("confirmado_en", OffsetDateTime.class)), operationId);
+                        rs.getObject("confirmado_en", OffsetDateTime.class)), operationId, v.ganaderiaId(), v.animalId(), v.id(), v.creadoPor());
         if (operaciones.size() != 1 || !operaciones.getFirst().coincide(v, huella)) {
             throw new ConflictoSanitarioException();
         }

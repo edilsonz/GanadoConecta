@@ -111,6 +111,8 @@ final class OperacionesApi {
             "Solo la cuenta destinataria puede aceptar un código vigente. Con verificación operativa se exige que el correo esté verificado.", "200 400 409"),
         op("AnimalesControlador.registrar", GANADO, Acceso.ESCRITURA, "Registrar animal individual",
             "Usa UUIDv4 para operación y animal, sexo MACHO o HEMBRA y los campos opcionales de SPEC-01. Un reenvío idéntico devuelve el mismo comprobante.", "200 201 400 409 422 503"),
+        op("AnimalesControlador.consultarRecibo", GANADO, Acceso.ESCRITURA, "Comprobar recibo exacto del alta",
+            "Consulta sin escritura. Solo devuelve el comprobante para el mismo actor, ganadería, operación y contenido; 404 si no hay coincidencia exacta.", "200 400 404 422 503"),
         op("ConsultasAnimalesControlador.listar", GANADO, Acceso.LECTURA, "Listar animales",
             "Paginación por cursor opaco. Conserva los filtros y el tamaño solicitado al usar siguienteCursor. Los filtros disponibles son buscar, nombre, arete, raza, categoría, sexo y estado.", "200 400 503"),
         op("ConsultasAnimalesControlador.consultarFicha", GANADO, Acceso.LECTURA, "Consultar ficha animal",
@@ -135,12 +137,18 @@ final class OperacionesApi {
             "Genera un PNG con la URL HTTPS y un UUID opaco. Abrir esa URL requiere autenticación y membresía.", "200 404 503"),
         op("PesosControlador.listar", GANADO, Acceso.LECTURA, "Consultar historial de peso",
             "Devuelve las mediciones y el último peso individual.", "200 400 404"),
+        op("PesosControlador.consultarRecibo", GANADO, Acceso.ESCRITURA, "Comprobar recibo exacto de pesaje",
+            "Consulta sin escritura. Valida actor, ganadería, animal, UUID de medición, fecha, peso y observaciones.", "200 404 422"),
         op("PesosControlador.registrar", GANADO, Acceso.ESCRITURA, "Registrar un pesaje",
             "Kilogramos positivos, hasta tres decimales y fecha de medición válida. Conserva los UUID en los reintentos.", "200 201 400 404 409 422"),
         op("VentasControlador.registrar", ANUNCIOS, Acceso.PROPIETARIO, "Registrar venta",
             "Marca el animal como vendido y cierra sus anuncios en una transacción. Conserva los antecedentes y permite reenvío idempotente.", "200 201 400 404 409 422"),
         op("VacunacionesControlador.listar", SANIDAD, Acceso.LECTURA, "Listar vacunaciones",
             "Consulta privada del historial de vacunación del animal.", "200 400 404 503"),
+        op("VacunacionesControlador.consultarRecibo", SANIDAD, Acceso.ESCRITURA, "Comprobar recibo de vacunación",
+            "Comprueba la coincidencia de actor, ganadería, animal, operación y contenido. No registra eventos.", "200 404 422 503"),
+        op("HistorialSanitarioControlador.consultarRecibo", SANIDAD, Acceso.ESCRITURA, "Comprobar recibo de evento sanitario",
+            "Comprueba la coincidencia de actor, ganadería, animal, operación y contenido. No registra eventos.", "200 404 422 503"),
         op("VacunacionesControlador.registrar", SANIDAD, Acceso.ESCRITURA, "Registrar vacunación",
             "Fecha de aplicación y nombre de vacuna informados por el usuario. Conserva los identificadores en reintentos.", "200 201 400 404 409 422 503"),
         op("HistorialSanitarioControlador.listar", SANIDAD, Acceso.LECTURA, "Listar historial sanitario",
@@ -234,9 +242,9 @@ final class OperacionesApi {
         op("AnalisisControlador.analizar", ANALISIS, Acceso.LECTURA, "Consultar análisis descriptivo",
             "Resumen de registros confirmados con período inclusivo y animal opcional. Las estadísticas son deterministas.", "200 400 503"),
         op("AnalisisControlador.alertas", ANALISIS, Acceso.LECTURA, "Consultar alertas de calendario",
-            "Actividades vigentes para hoy o vencidas. Se calculan respecto de America/Lima.", "200 400 503"),
+            "Actividades de hoy, vencidas y próximas según la anticipación personal. Se calculan respecto de America/Lima.", "200 400 503"),
         op("AsistenteControlador.consultar", ANALISIS, Acceso.LECTURA, "Consultar asistente",
-            "Preguntas sobre registros autorizados. Tamaño máximo del cuerpo 4096 bytes. Devuelve respuesta con fuentes o información insuficiente.", "200 400 415 429 503")
+            "Preguntas sobre registros autorizados, con seguimiento acotado de pesajes y ámbito explícito. El inventario actual usa registros deterministas sin selección de animal. Cuerpo máximo de 4096 bytes. Devuelve respuesta con fuentes o información insuficiente.", "200 400 415 429 503")
     );
 
     private OperacionesApi() {}

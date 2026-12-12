@@ -163,7 +163,7 @@ export function PwaEstado({ conectado, sesionActiva, destinoInstalacion, mostrar
           <strong>Aplicación sin conexión</strong>
           <span>{sesionActiva
             ? 'La estructura está disponible localmente. Solo usa funciones offline previamente preparadas.'
-            : 'Se necesita conexión para verificar la sesión. Las operaciones locales permanecen conservadas y ocultas hasta iniciar sesión con la cuenta autorizada.'}</span>
+            : 'Se necesita conexión para verificar la sesión. Desbloquea la copia preparada para consultar o trabajar en este dispositivo. Sincronizar requiere una sesión online.'}</span>
         </div>
       )}
       {anunciarDisponibilidad && (
@@ -217,12 +217,9 @@ export function AccesoOfflineSeguro() {
     <section className="offline-safe" aria-labelledby="offline-safe-title">
       <p className="eyebrow"><span className="small-rule" /> MODO SEGURO SIN CONEXIÓN</p>
       <h2 id="offline-safe-title">La aplicación está disponible.</h2>
-      <p>No encontramos una sesión activa en memoria. Por seguridad no mostraremos
-        ganaderías, animales ni operaciones locales hasta recuperar conexión e
-        iniciar sesión con la cuenta autorizada.</p>
-      <p className="offline-safe-note">Instalar la aplicación y abrir su estructura
-        sin internet no concede autorización para trabajar con datos privados.
-        Las operaciones pendientes se conservan, pero permanecen ocultas.</p>
+      <p>Puedes desbloquear las fichas básicas que preparaste con tu frase de acceso local.</p>
+      <p className="offline-safe-note">Las operaciones pendientes se conservan y podrás revisarlas al desbloquear el ámbito preparado.
+        Para sincronizar, conéctate e inicia sesión con la cuenta autorizada.</p>
     </section>
   )
 }

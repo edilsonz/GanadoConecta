@@ -94,7 +94,9 @@ class CorreoSmtpPostgresTest {
             notificar(cola, reloj);
             servidor.destinatario = 250;
             servidor.pausaDestinatarioMs = 1200;
+            smtp.getJavaMailProperties().setProperty("mail.smtp.timeout", "800");
             cola.despachar();
+            smtp.getJavaMailProperties().setProperty("mail.smtp.timeout", "5000");
             assertThat(pendientes(jdbc)).isEqualTo(1);
             assertThat(servidor.aceptados.get()).isEqualTo(1);
             servidor.pausaDestinatarioMs = 0;
@@ -131,9 +133,10 @@ class CorreoSmtpPostgresTest {
         var smtp = new JavaMailSenderImpl();
         smtp.setHost("127.0.0.1");
         smtp.setPort(servidor.socket.getLocalPort());
-        smtp.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "800");
-        smtp.getJavaMailProperties().setProperty("mail.smtp.timeout", "800");
-        smtp.getJavaMailProperties().setProperty("mail.smtp.writetimeout", "800");
+        smtp.getJavaMailProperties().setProperty("mail.smtp.localhost", "localhost");
+        smtp.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "5000");
+        smtp.getJavaMailProperties().setProperty("mail.smtp.timeout", "5000");
+        smtp.getJavaMailProperties().setProperty("mail.smtp.writetimeout", "5000");
         return smtp;
     }
 
@@ -168,7 +171,7 @@ class CorreoSmtpPostgresTest {
             Thread.startVirtualThread(() -> {
                 while (!socket.isClosed()) {
                     try (Socket cliente = socket.accept()) {
-                        cliente.setSoTimeout(1500);
+                        cliente.setSoTimeout(10_000);
                         atender(cliente);
                     } catch (java.io.IOException e) {
                         if (socket.isClosed()) return;

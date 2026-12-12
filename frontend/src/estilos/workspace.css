@@ -158,3 +158,30 @@
 .family-entry :is([data-estado=REVOCADA],[data-estado=CANCELADA],[data-estado=EXPIRADA]) { color:#782736; background:#fce8eb; }
 .familia-historial ol { padding-inline-start:1.25rem; }
 .familia-historial li { margin-block:.75rem; }
+
+.gc-copia-offline form, .gc-copia-fichas {
+  display: grid; gap: .65rem; align-items: start;
+}
+.gc-copia-offline form .button { justify-self: start; }
+.gc-copia-fichas { padding: 0; list-style: none; }
+.gc-copia-offline :is(p, h4, h5, dd) { overflow-wrap: anywhere; }
+.gc-copia-offline .button { min-height: 44px; white-space: normal; text-align: start; }
+
+.gc-copia-opcion { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+.gc-copia-offline fieldset { min-width: 0; border: 1px solid var(--linea); border-radius: .75rem; padding: .5rem .75rem; }
+.gc-copia-acciones { display: flex; flex-wrap: wrap; gap: .6rem; }
+.gc-desbloqueo-offline { margin: 1rem auto; width: min(100%, 58rem); }
+.gc-desbloqueo-offline .form-field { max-width: 34rem; }
+
+.gc-pendientes { cursor: pointer; min-height: 34px; }
+.gc-sincronizacion-estados { display: flex; gap: .4rem 1rem; flex-wrap: wrap; padding: 0; list-style: none; }
+#automatic-sync-title { scroll-margin-top: 11rem; }
+
+.gc-alta-local-reabierta { min-width: 0; margin-block: .75rem; padding: .6rem .8rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: .75rem; }
+.gc-alta-local-reabierta summary { display: list-item; cursor: pointer; padding-block: .6rem; font-weight: 650; }
+.gc-alta-local-reabierta fieldset { display: grid; gap: .55rem; border: 0; padding: 0; }
+.gc-alta-local-reabierta .form-field { width: 100%; }
+
+.gc-sincronizacion-estados li { border: 1px solid var(--borde); border-radius: .5rem; padding: .35rem .65rem; background: var(--superficie); }
+.gc-sincronizacion-estados li strong { font-variant-numeric: tabular-nums; }
+#preparar-copia-offline { scroll-margin-top: 11rem; }

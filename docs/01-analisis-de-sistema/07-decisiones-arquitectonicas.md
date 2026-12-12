@@ -147,3 +147,10 @@ tiempos de espera y ejecución del asistente quedan por especificar.
 ## Aplicación de ADR en la Etapa 5
 
 ADR-04 y ADR-07 se aplican al ciclo de cuentas con auditoría y revocación de sesiones en una sola transacción y serialización de mutaciones que puedan retirar al último administrador activo. ADR-06 mantiene la generación de PDF y Excel en un adaptador del monolito. Los avisos internos se calculan a partir del calendario y una preferencia personal, sin activar los canales externos de ADR-09. ADR-11 y ADR-12 mantienen las exportaciones fuera de Redis, del Service Worker y de IndexedDB. La propuesta de transferencia permanece en SPEC-04, sujeta a aprobación.
+
+## Aplicación de ADR en la Etapa 6
+
+- **ADR-04, ADR-07, ADR-12 y ADR-13.** React y PostgreSQL mantienen los límites entre la sesión remota, la membresía y el desbloqueo offline. IndexedDB V5 cifra el contenido de fichas, sobres y recibos por ámbito, usando AES-256-GCM y PBKDF2-HMAC-SHA256 con 600 000 iteraciones. La migración verifica y sustituye filas de forma atómica por cuenta y ganadería. La autorización local termina a las 168 horas y el servidor revalida cada envío. La revocación se conoce al restablecer la conexión. El Service Worker queda reservado a los recursos de la aplicación y las respuestas privadas no se guardan en Cache Storage.
+- **ADR-14.** Spring Boot reúne hechos autorizados y el servicio interno FastAPI solicita inferencia a Qwen3 mediante Ollama. Spring vuelve a comprobar sesión y permisos antes de entregar una respuesta. La conversación se conserva en memoria y el modelo carece de acceso a PostgreSQL. El corpus general sigue desactivado. La cancelación en React descarta respuestas tardías; la interrupción efectiva de una inferencia ya iniciada sigue sin verificarse.
+
+[Persistencia y recibos](../05-preparacion-implementacion/02-modelo-datos-y-reglas.md#persistencia-de-etapa-6) · [Alcance de evaluación](../../specs/SPEC-12-analisis-alertas-asistente/tasks.md#validación-etapa-6).

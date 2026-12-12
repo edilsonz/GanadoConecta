@@ -38,3 +38,10 @@ El animal de una consulta es el seleccionado en la interfaz. Spring Boot comprue
 Los parámetros inválidos se rechazan con 400. Si falla la base de datos,
 la API devuelve 503. El módulo requiere conexión y no guarda los resultados
 en IndexedDB ni en la caché del service worker.
+
+## Etapa 6 · conversación contextual
+Cada solicitud se valida y vuelve a consultar los registros confirmados del ámbito actual. Un seguimiento permitido se interpreta usando solo una intención anterior acotada y vinculada al mismo animal, tema, período y ganadería. El cliente conserva los turnos únicamente en memoria. Cambiar de ámbito o reiniciar cancela la consulta visible. Una intención ambigua o que solicita otro animal exige seleccionar el ámbito explícitamente. Spring vuelve a verificar sesión y permisos antes de mostrar datos y compone la respuesta mediante hechos verificados. La orientación general permanece sujeta a aprobación de un corpus trazable.
+
+### Consola del asistente y valores verificados
+
+La vista del asistente usa ganadería, animal y período explícitos. Al cambiar el contexto se limpia la conversación anterior. Los análisis y alertas funcionan en una vista independiente. Una respuesta de pesaje puede incluir `pesaje`: `ultimo` con fecha y kilos, `anterior` cuando se seleccionaron dos mediciones, y `variacionKilos` cuando la consulta solicita variación. Los datos corresponden a las mismas referencias autorizadas de la respuesta y se calculan antes de presentar el resultado. Los campos pueden ser nulos cuando no aplican. El modelo selecciona hechos. El servicio de dominio construye el texto, las fuentes y los valores numéricos.

@@ -36,7 +36,7 @@ function payload(
 }
 
 function crearAlmacen(fabrica: FabricaIndexedDbFalsa) {
-  return new AlmacenEventosSanitariosPendientesIndexedDb({
+  return new AlmacenEventosSanitariosPendientesIndexedDb({ formatoHistorico: true,
     indexedDB: fabrica.factory,
     nombreBase: 'prueba-sanidad-offline',
     ahora: () => new Date('2026-11-20T12:00:00Z'),
@@ -93,7 +93,7 @@ describe('eventos sanitarios pendientes en IndexedDB', () => {
   it('no altera la cola de animales al ampliar la misma base', async () => {
     const fabrica = new FabricaIndexedDbFalsa()
     const nombreBase = 'prueba-almacenes-compartidos'
-    const animales = new AlmacenOperacionesPendientesIndexedDb({
+    const animales = new AlmacenOperacionesPendientesIndexedDb({ formatoHistorico: true,
       indexedDB: fabrica.factory,
       nombreBase,
     })
@@ -105,7 +105,7 @@ describe('eventos sanitarios pendientes en IndexedDB', () => {
       baseVersion: 0,
       sexo: 'HEMBRA',
     })
-    const sanitarios = new AlmacenEventosSanitariosPendientesIndexedDb({
+    const sanitarios = new AlmacenEventosSanitariosPendientesIndexedDb({ formatoHistorico: true,
       indexedDB: fabrica.factory,
       nombreBase,
     })
@@ -190,7 +190,7 @@ describe('eventos sanitarios pendientes en IndexedDB', () => {
   it('recupera un lease vencido sin cambiar UUID ni payload', async () => {
     const fabrica = new FabricaIndexedDbFalsa()
     let ahora = new Date('2026-11-20T12:00:00Z')
-    const almacen = new AlmacenEventosSanitariosPendientesIndexedDb({
+    const almacen = new AlmacenEventosSanitariosPendientesIndexedDb({ formatoHistorico: true,
       indexedDB: fabrica.factory,
       nombreBase: 'prueba-sanidad-offline',
       ahora: () => ahora,

@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import pe.ganadoconecta.modulos.ganado.aplicacion.UnidadDeTrabajo;
 import pe.ganadoconecta.modulos.identidad.aplicacion.AutorizarAccesoGanaderiaTransaccional;
@@ -32,6 +33,16 @@ public final class RegistrarVacunacion {
 
     public ResultadoVacunacion ejecutar(SolicitudVacunacion solicitud,
             UUID actorUsuarioId, UUID actorSesionId) {
+        return procesar(solicitud, actorUsuarioId, actorSesionId, false).orElseThrow();
+    }
+
+    public Optional<ResultadoVacunacion> consultarRecibo(SolicitudVacunacion solicitud,
+            UUID actorUsuarioId, UUID actorSesionId) {
+        return procesar(solicitud, actorUsuarioId, actorSesionId, true);
+    }
+
+    private Optional<ResultadoVacunacion> procesar(SolicitudVacunacion solicitud,
+            UUID actorUsuarioId, UUID actorSesionId, boolean soloRecibo) {
         Objects.requireNonNull(solicitud);
         if (solicitud.operationId() == null || solicitud.operationId().version() != 4) {
             throw new DatoSanitarioInvalidoException("operationId");
@@ -49,8 +60,8 @@ public final class RegistrarVacunacion {
         return unidadDeTrabajo.ejecutar(() -> {
             autorizador.autorizar(actorUsuarioId, actorSesionId,
                     solicitud.ganaderiaId(), PermisoGanaderia.ESCRIBIR, ahora);
-            return repositorio.registrar(vacunacion, solicitud.operationId(), huella,
-                    solicitud.schemaVersion());
+            if (soloRecibo) return Optional.ofNullable(repositorio.consultarRecibo(vacunacion, solicitud.operationId(), huella));
+            return Optional.of(repositorio.registrar(vacunacion, solicitud.operationId(), huella, solicitud.schemaVersion()));
         });
     }
 

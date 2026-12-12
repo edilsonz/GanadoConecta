@@ -173,3 +173,41 @@ node tests/e2e/etapa5-chrome.mjs
 ```
 
 Chrome genera cuentas y códigos efímeros y usa la base sintética `ganadoconecta_e2e_etapa5`. La habilitación de los permisos del administrador de prueba se limita a esa base y al UUID del usuario sintético creado por el arnés. Las pruebas no envían correo externo. Las imágenes y descargas quedan en `.cache/etapa5-local/`. La galería publicada para revisión omite logs, perfiles, códigos y credenciales.
+
+## Revisión HTTPS de Etapa 6
+El entorno aislado usa los contenedores `gc-etapa6-pg` (15449), `gc-etapa6-redis` (16388) y `gc-etapa6-mailpit` (11026 y 18026). PostgreSQL usa la base `ganadoconecta_e2e_etapa6`. Spring Boot escucha en 18100 y Vite en [HTTPS 15195](https://127.0.0.1:15195/). El mismo lanzador acepta `-Etapa 6 -ApiDocs -IaLocal` después de compilar.
+Ollama 0.40.17 escucha en 127.0.0.1:11436. Reutiliza el almacén de modelos verificado con `OLLAMA_MODELS` y permanece local con `OLLAMA_NO_CLOUD=1`. Configura el mismo secreto privado en FastAPI y en `.cache/etapa6-local/ia.env.local`, ignorado por Git. En `servicio-ia`, arranca el entorno Python existente con `python -m uvicorn ganadoconecta_ia.api:crear_app --factory --host 127.0.0.1 --port 18101 --no-access-log`, `GANADOCONECTA_OLLAMA_PUERTO=11436` y `GANADOCONECTA_OLLAMA_PLAZO=25`. El certificado de Vite y las claves JWT siguen fuera de Git.
+
+Con `GC_E2E_ETAPA6_AISLADO=true` y `GC_E2E_CERT` apuntando al certificado existente, `node tests/e2e/etapa6-chrome.mjs` crea datos sintéticos, ejecuta las preguntas definidas y guarda la evaluación y capturas en la caché local. `GC_E2E_ETAPA6_SOLO_UI=true` conserva los resultados de inferencia disponibles al repetir el recorrido visual. Usa una precarga para separar la carga del modelo del tiempo por consulta.
+
+### Etapa 6 — Consolidación local
+
+Con PostgreSQL sintético `ganadoconecta_e2e_etapa6`, servicios de revisión activos y el certificado público del entorno:
+
+```powershell
+$env:GC_E2E_ETAPA6_AISLADO = 'true'
+$env:GC_E2E_CERT = Join-Path $env:USERPROFILE '.ganadoconecta/dev-secrets/vite-local.crt'
+$env:GC_E2E_ETAPA6_CIERRE = 'true'
+node tests/e2e/etapa6-chrome.mjs
+```
+
+El modo de cierre usa un perfil sintético persistente para poder cerrar Chrome y volver a abrir el mismo almacenamiento, sin mezclar las sesiones del usuario. `GC_E2E_ETAPA6_SOLO_OFFLINE` omite la comprobación visual del modelo en ese recorrido. `GC_E2E_ETAPA6_BANCO` ejecuta el segundo banco y guarda casos y resultados separados.
+
+Para la prueba A→B, el directorio ignorado `.cache/etapa6-local/pwa-a` contiene la compilación anterior completa, con un `sw.js` distinto del generado en `frontend/dist`. Con Spring Boot activo, se ejecuta `tests/e2e/etapa6-version-pwa.ps1 -Version A` y luego el arnés con `GC_E2E_ETAPA6_ACTUALIZACION=true`. El arnés cambia solo Vite Preview a la compilación B. Si se interrumpe, `tests/e2e/etapa6-version-pwa.ps1 -Version B` recupera el servicio previsto. Ambas compilaciones usan el mismo origen HTTPS. El arnés no comparte sesiones ni almacenamientos con perfiles personales.
+
+### Cierre offline con cola cifrada
+
+Con los servicios y certificado del apartado anterior, ejecuta `node tests/e2e/etapa6-offline-seguro.mjs`. El recorrido usa perfiles y datos sintéticos. Deja los JSON y PNG en `.cache/etapa6-local/evidencia-cierre/`. La variante `GC_E2E_ETAPA6_PERMISOS=true` verifica logout offline, degradación y revocación desde otra sesión. La variante `GC_E2E_ETAPA6_ENVIO_PWA=true` prueba la actualización durante un envío real y el reintento en dos pestañas. `GC_E2E_ETAPA6_COMPOSITOR=true` verifica etiqueta, foco y área visible del asistente sin ejecutar inferencia. `GC_E2E_ETAPA6_INTERRUPCION=true` usa un fallo controlado del renderer, deshabilita Web Locks en la página sintética y espera el vencimiento real del lease para comprobar su recuperación. Guarda los resultados del ensayo en `.cache/etapa6-local/evidencia-interrupcion/`.
+
+Para preparar A en esa última variante, compila con `VITE_REGISTRO_PUBLICO=false`, copia el `dist` completo a `.cache/etapa6-local/pwa-a-cierre/` y recompila B con la configuración de revisión normal. Ejecuta `tests/e2e/etapa6-version-pwa.ps1 -Version A` antes del recorrido. Si el recorrido se interrumpe, recupera B con el mismo lanzador y `-Version B`. Conserva los límites de autenticación y deja caducar `Retry-After` antes de repetir si el entorno devuelve 429.
+
+### Validación final de Etapa 6
+
+Usa el entorno HTTPS aislado del apartado anterior y las mismas variables `GC_E2E_ETAPA6_AISLADO` y `GC_E2E_CERT`. Ejecuta `node tests/e2e/etapa6-offline-seguro.mjs` con una sola variante por proceso.
+
+- `GC_E2E_ETAPA6_FINAL=true` comprueba renovación entre pestañas, cambio de ámbito y cuenta, cierre offline, suspensión, vencimiento local, migración por titular, descarte y accesibilidad dirigida.
+- `GC_E2E_ETAPA6_TARDIA=true` difiere la entrega de una respuesta de identidad real para comprobar que React no restaure una sesión cerrada.
+- `GC_E2E_ETAPA6_CUOTA=true` aplica un límite por origen mediante DevTools en un perfil desechable. Si Chrome admite la escritura, el caso se registra como bloqueado y se conserva la prueba automatizada de error de cuota sin llenar el disco.
+- `GC_E2E_ETAPA6_ROTACION=true` enfrenta dos rotaciones de frase sobre la misma copia y comprueba qué versión queda confirmada.
+
+Los JSON quedan en `.cache/etapa6-local/evidencia-validacion-final/`. Los casos emplean cuentas y ganaderías sintéticas y respetan el límite de registro y `Retry-After`.

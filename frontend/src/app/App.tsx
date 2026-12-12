@@ -20,6 +20,7 @@ import {
   useEstadoConexion,
 } from '../pwa/PwaEstado'
 
+const DesbloqueoOffline = lazy(() => import('../features/ganado/DesbloqueoOffline').then(m => ({ default: m.DesbloqueoOffline })))
 const CatalogoPanel = lazy(() => import('../features/catalogo/CatalogoPanel').then(m => ({ default: m.CatalogoPanel })))
 const GanaderiasPanel = lazy(() => import('../features/ganaderias/GanaderiasPanel').then(m => ({ default: m.GanaderiasPanel })))
 const ModeracionPanel = lazy(() => import('../features/catalogo/ModeracionPanel').then(m => ({ default: m.ModeracionPanel })))
@@ -164,10 +165,13 @@ export default function App() {
         {sesion && perfil && conectado && !perfil.correoVerificado && !vistaExterna && (
           <EstadoVisual>Tu correo aún está sin verificar. <a href="#mi-cuenta">Revisar la seguridad de mi cuenta</a></EstadoVisual>
         )}
-        {mostrarPortada && <>
-          <Portada puedeIngresar={conectado} puedeRegistrarse={puedeRegistrarse} />
-          {conectado ? <ApiStatus /> : <AccesoOfflineSeguro />}
-        </>}
+        {mostrarPortada && (conectado ? <>
+          <Portada puedeIngresar puedeRegistrarse={puedeRegistrarse} />
+          <ApiStatus />
+        </> : <>
+            <AccesoOfflineSeguro />
+            <Suspense fallback={<p role="status">Comprobando almacenamiento local…</p>}><DesbloqueoOffline /></Suspense>
+        </>)}
         {(conectado || sesion) && <div hidden={!(mostrarAcceso || (sesion && !vistaExterna))}>
           <AccesoCuenta sesion={sesion} onSesionChange={cambiarSesion} puedeRegistrarse={puedeRegistrarse}
             vistaCuenta={mostrarAcceso} destinoSesion={espacioActivo ? cuentaEn : null}

@@ -99,6 +99,17 @@ class AnalisisPostgresIntegrationTest extends SoporteJwtPostgres {
                     .andExpect(jsonPath("$.avisos[1].observaciones").doesNotExist())
                     .andExpect(jsonPath("$.avisos[1].participantes").doesNotExist());
         }
+        jdbc.update("INSERT INTO sanidad.preferencia_recordatorio(usuario_id,ganaderia_id,dias) VALUES (?,?,2)",
+                propietario, ganaderia);
+        mvc.perform(alertas(ganaderia, token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avisos.length()").value(3))
+                .andExpect(jsonPath("$.avisos[2].estado").value("PROXIMA"));
+        UUID lector = usuario();
+        miembro(ganaderia, lector, "LECTOR");
+        mvc.perform(alertas(ganaderia, sesion(lector))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avisos.length()").value(2));
+        jdbc.update("UPDATE sanidad.preferencia_recordatorio SET dias=0 WHERE usuario_id=? AND ganaderia_id=?",
+                propietario, ganaderia);
         jdbc.update("""
                 UPDATE sanidad.actividad_agenda SET estado='COMPLETADA',version=2,completado_en=now(),completado_por=?
                 WHERE id=?
