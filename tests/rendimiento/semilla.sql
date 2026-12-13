@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-SELECT current_database() IN ('ganadoconecta_rendimiento_v4', 'ganadoconecta_rendimiento_crecimiento') AS aislada \gset
+SELECT current_database() IN ('ganadoconecta_rendimiento_v4', 'ganadoconecta_rendimiento_crecimiento', 'ganadoconecta_etapa7') AS aislada \gset
 \if :aislada
 \else
   \echo 'La semilla requiere una base aislada de rendimiento.'

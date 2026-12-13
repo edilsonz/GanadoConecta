@@ -32,12 +32,31 @@ if ! openssl x509 -in "$certificado" -checkend 1209600 -noout >/dev/null 2>&1; t
     estado=1
 fi
 
+ultima=$(find "$datos/respaldos" -mindepth 2 -maxdepth 2 -type f -name SHA256SUMS \
+    -printf '%T@\n' 2>/dev/null | sort -nr | sed -n '1p') || ultima=
+if [[ -z "$ultima" ]]; then
+    echo 'Alerta: falta un respaldo local con manifiesto.' >&2
+    estado=1
+else
+    edad=$(( ($(date +%s) - ${ultima%%.*}) / 3600 ))
+    printf 'Antigüedad del último manifiesto local: %s horas\n' "$edad"
+    if (( edad >= 26 )); then
+        echo 'Alerta: el último manifiesto tiene 26 horas o más.' >&2
+        estado=1
+    fi
+fi
+
 servicios=$(docker ps --filter "label=com.docker.compose.project=$proyecto" \
     --format '{{.Label "com.docker.compose.service"}} {{.Status}}')
 for servicio in frontend backend postgres redis; do
     if ! grep -Eq "^$servicio .+[(]healthy[)]$" <<<"$servicios"; then
         printf 'Alerta: %s sin sonda saludable.\n' "$servicio" >&2
         estado=1
+    fi
+    contenedor=$(docker ps -aq --filter "label=com.docker.compose.project=$proyecto" \
+        --filter "label=com.docker.compose.service=$servicio" | sed -n '1p')
+    if [[ -n "$contenedor" ]]; then
+        printf '%s reinicios: %s\n' "$servicio" "$(docker inspect --format '{{.RestartCount}}' "$contenedor")"
     fi
 done
 exit "$estado"

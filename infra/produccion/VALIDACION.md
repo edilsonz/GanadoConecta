@@ -77,3 +77,10 @@ Se exportaron por ID de contenido las imágenes locales del ensayo para `linux/a
 - Aprovisionar DNS, TLS de confianza, firewall, permisos del directorio de secretos y almacenamiento persistente en el servidor final. Validar la confianza TLS desde un cliente real y la instalación de la PWA en el origen definitivo.
 - Fijar los digests aprobados según el [cierre de seguridad](SEGURIDAD-IMAGENES.md). Configurar observabilidad externa, copias cifradas fuera del servidor y una cadencia de restauración. Medir RPO, RTO y capacidad en el entorno elegido.
 - Mantener `IA_ACTIVA=false` hasta verificar una respuesta real con Qwen3 y medir consumo, arranque en frío y latencia tras precarga del modelo. El núcleo de producción funciona de forma independiente.
+## Verificación complementaria de Etapa 7
+
+La revisión local de Etapa 7 exige conservar el arranque PWA, Google Identity Services y el lector QR al activar las cabeceras del proxy. El contrato se verifica contra Nginx mediante HTTPS local. La API y sus controles de origen, sesión, pertenencia y CSRF permanecen en Spring Boot.
+
+Los puntos de operación y mantenimiento internos deben devolver 404 en el proxy. CSP debe restringir scripts a la aplicación y a Google GIS, y mantener la ejecución del Service Worker en el origen. La autorización de cámara queda limitada al origen de la aplicación. Se verifica que las cabeceras sobrevivan tanto en los recursos estáticos como en las respuestas de error. [Preparación y resultados de Etapa 7](ETAPA-7.md).
+
+El arnés `tests/infra/oci-arm64.sh` usa Noble por defecto. En CI, `GC_SMOKE_RESTAURACION=1` activa el rechazo de un clúster preexistente sin marcador y la restauración de datos representativos en un proyecto distinto. Comprueba SCRAM, red privada, Flyway, HTTPS y exportaciones. El flujo genera configuración, manifiesto exportado, Trivy y SBOM para los cuatro servicios. La validación ARM64 corresponde exclusivamente a la revisión de su ejecución. [Resultados AMD64 y alcance](ETAPA-7.md#cierre-del-candidato-amd64).

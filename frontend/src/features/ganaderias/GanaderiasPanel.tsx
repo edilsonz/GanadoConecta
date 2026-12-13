@@ -13,6 +13,11 @@ import type { SesionActiva } from '../cuenta/sesionApi'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 import { EstadoVisual } from '../../shared/ui/EstadoVisual'
 import { Icono } from '../../shared/ui/Icono'
+import '../../estilos/historiales.css'
+import '../calendario/agendaSanitaria.css'
+import '../catalogo/catalogo.css'
+import '../../estilos/workspace.css'
+import '../ganado/espacioAnimales.css'
 
 type GanaderiasPanelProps = {
   sesion: SesionActiva | null

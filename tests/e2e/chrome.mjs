@@ -21,6 +21,7 @@ export async function abrirChrome(exe, certificado, opciones = {}) {
   const certificadoLocal = new X509Certificate(await readFile(certificado))
   const pin = createHash('sha256').update(certificadoLocal.publicKey.export({ type: 'spki', format: 'der' })).digest('base64')
   const proceso = spawn(exe, ['--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
+    ...(opciones.sinProxy ? ['--no-proxy-server'] : []),
     '--remote-debugging-port=0', `--user-data-dir=${perfil}`, `--ignore-certificate-errors-spki-list=${pin}`,
     'about:blank'], { stdio: 'ignore', windowsHide: true })
   let arranqueFallido = false

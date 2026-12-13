@@ -10,6 +10,8 @@ import { HistorialSanitarioPanel } from '../sanidad/HistorialSanitarioPanel'
 import { AltaOfflinePreparada } from './AltaOfflinePreparada'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 import { bloqueoTrasSalidaOffline, MARCA_CIERRE_PENDIENTE } from '../cuenta/AccesoCuenta'
+import '../../estilos/historiales.css'
+import './espacioAnimales.css'
 
 export const fechaCopiaOffline = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',

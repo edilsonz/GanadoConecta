@@ -52,9 +52,12 @@ trap 'exit 143' TERM
 
 # La copia existente fue generada por operar.sh. Solo se lee y se transmite por SSH.
 ssh_estricto \
-    "sudo -n sh -c 'cd $base/respaldos/$copia &&
-    sha256sum --check --strict SHA256SUMS >/dev/null &&
-    tar -cf - SHA256SUMS postgres.dump fotos.tar.gz'" \
+    "sudo -n sh -c 'set -e
+    cd $base/respaldos/$copia
+    sha256sum --check --strict SHA256SUMS >/dev/null
+    set -- SHA256SUMS postgres.dump fotos.tar.gz
+    if test -f versiones.txt; then set -- \"\$@\" versiones.txt; fi
+    tar -cf - \"\$@\"'" \
     | gpg --batch --no-tty --trust-model always --recipient "$huella" --encrypt --output "$parcial"
 
 test -s "$parcial"

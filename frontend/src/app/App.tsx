@@ -11,7 +11,6 @@ import marca from '../assets/marca/ganadoconecta-marca.png'
 import { Portada } from './layout/Portada'
 import { VistaCuenta } from './layout/VistaCuenta'
 import { EstadoVisual } from '../shared/ui/EstadoVisual'
-import { CentroCuenta } from '../features/cuenta/CentroCuenta'
 import { cuentaApi, type CapacidadesCuenta, type PerfilCuenta } from '../features/cuenta/cuentasApi'
 import { rutaDeCuenta, RutasCuenta } from '../features/cuenta/RutasCuenta'
 import {
@@ -25,6 +24,7 @@ const CatalogoPanel = lazy(() => import('../features/catalogo/CatalogoPanel').th
 const GanaderiasPanel = lazy(() => import('../features/ganaderias/GanaderiasPanel').then(m => ({ default: m.GanaderiasPanel })))
 const ModeracionPanel = lazy(() => import('../features/catalogo/ModeracionPanel').then(m => ({ default: m.ModeracionPanel })))
 const AdministracionPanel = lazy(() => import('../features/administracion/AdministracionPanel').then(m => ({ default: m.AdministracionPanel })))
+const CentroCuenta = lazy(() => import('../features/cuenta/CentroCuenta').then(m => ({ default: m.CentroCuenta })))
 
 function observarNavegacion(cambio: () => void) {
   window.addEventListener('hashchange', cambio)
@@ -178,11 +178,11 @@ export default function App() {
             perfilVisible={Boolean(sesion && perfil && conectado && mostrarAcceso)}
             correoDisponible={capacidades?.cuentas}
             googleClientId={mostrarAcceso && !sesion ? capacidades?.googleClientId : undefined} />
-          {sesion && perfil && conectado && mostrarAcceso &&
+          {sesion && perfil && conectado && mostrarAcceso && <Suspense fallback={<p role="status">Abriendo mi cuenta…</p>}>
             <CentroCuenta key={sesion.usuarioId} sesion={sesion} perfil={perfil} actualizar={setDatosCuenta}
               cerrar={invalidarSesion} google={capacidades?.googleClientId}
               claveInicialPorCorreo={capacidades?.claveInicialPorCorreo}/>
-          }
+          </Suspense>}
         </div>}
         {mostrarRegistro && (registroAbierto ? <RegistroCuenta googleClientId={capacidades?.googleClientId}
           correoDePrueba={capacidades?.correoDePrueba} /> : <VistaCuenta tipo="registro">

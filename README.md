@@ -1,5 +1,7 @@
 # GanadoConecta
 
+La [preparación para producción de la Etapa 7](infra/produccion/ETAPA-7.md) reúne el ensayo local, los controles de publicación, el estado de seguridad y las decisiones externas pendientes.
+
 Sistema Inteligente para la Gestión Integral de la Actividad Ganadera.
 
 ## Datos del proyecto

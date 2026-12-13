@@ -1,5 +1,7 @@
 # Rendimiento aislado de GanadoConecta
 
+En Etapa 7, `backend.ps1 -Etapa7 -Cache` reutiliza `.cache/etapa7/datos-local.env` con la base exclusiva `ganadoconecta_etapa7`. Los certificados JWT sintéticos y los archivos de cuentas se mantienen en `.cache/rendimiento-sprint2/` de ese worktree. La semilla admite esa base y sigue rechazando las bases ordinarias. Ejecutar `medir.ps1 -Etapa7 -Lecturas` en modo `uno`, `diez` o `veinticinco` tras comprobar los recursos. La variante añade dashboard, ficha, sanidad, pesajes, agenda y reportes. El modo `cien` conserva el escenario original de animales y catálogo, omitiendo `-Lecturas`. [Resultados y criterios de publicación](../../infra/produccion/ETAPA-7.md#candidato-oci-y-rendimiento).
+
 El arnés usa solo `http://127.0.0.1:18083`. Compose crea el proyecto
 `ganadoconecta-rendimiento` con PostgreSQL en 15433 y Redis en 16379.
 La base objetivo es `ganadoconecta_rendimiento_v4`. Los scripts generan
@@ -150,3 +152,9 @@ planes de la base de 24.000 animales como `crecimiento-base-1.txt` a
 `crecimiento-base-3.txt` y los de 48.000 como `crecimiento-opt-1.txt`
 a `crecimiento-opt-3.txt` bajo `.cache/rendimiento-sprint2/`. Generar
 las evidencias con `node tests/rendimiento/resumir-planes.mjs --crecimiento`.
+
+### Lecturas del Compose de producción aislado
+
+`consultas.k6.js` admite `MODO=oci-catalogo` o `MODO=oci-privado`, con `GC_VUS_OCI=1|5|10`. Ejecutar cada escenario por separado, desde la red del contenedor de Nginx y con el certificado público del ensayo en `SSL_CERT_FILE`. El escenario privado toma las credenciales sintéticas de `/privado/cuentas.json`, un montaje de solo lectura generado por el arnés de restauración. No se registra el JWT en el resumen.
+
+Los escenarios usan el catálogo y la ganadería creados por `tests/e2e/demostracion-integral.mjs` con `GC_DEMO_BASE=ganadoconecta_etapa7_oci`. La etiqueta `fase:medida` separa las lecturas de la salud, login y otras solicitudes de preparación. El umbral histórico de 100 VU pertenece a otro escenario. [Evidencia y límites](../../infra/produccion/ETAPA-7.md#cierre-del-candidato-amd64).

@@ -74,18 +74,21 @@ services:
     logging: *log
 
   postgres:
-    image: ganadoconecta/postgres:${DATA_TAG:?Define DATA_TAG}
+    image: ganadoconecta/postgres-noble:${POSTGRES_NOBLE_TAG:?Define POSTGRES_NOBLE_TAG}
     build:
       context: .
-      dockerfile: postgres.Dockerfile
+      dockerfile: postgres.noble.Dockerfile
+    entrypoint: [/bin/sh, /operacion/proteger-postgres-noble.sh]
+    command: [postgres, -c, "listen_addresses=*"]
     environment:
       POSTGRES_DB: ganadoconecta
       POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
     secrets: [db_admin, db_app]
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - postgres_noble:/var/lib/postgresql/data
       - ./inicializar-postgres.sh:/docker-entrypoint-initdb.d/10-aplicacion.sh:ro
+      - ./proteger-postgres-noble.sh:/operacion/proteger-postgres-noble.sh:ro
     networks: [datos]
     healthcheck:
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, ganadoconecta]
@@ -169,7 +172,7 @@ services:
     logging: *log
 
   respaldo:
-    image: ganadoconecta/postgres:${DATA_TAG:?Define DATA_TAG}
+    image: ganadoconecta/postgres-noble:${POSTGRES_NOBLE_TAG:?Define POSTGRES_NOBLE_TAG}
     profiles: [operacion]
     entrypoint: [/bin/sh, /operacion/respaldo.sh]
     user: '10001:10001'
@@ -191,7 +194,7 @@ networks:
   inferencia: {internal: true}
   descarga_modelos: {}
 volumes:
-  postgres: {}
+  postgres_noble: {}
   fotos: {}
   modelos: {}
 secrets:
