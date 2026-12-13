@@ -1,0 +1,62 @@
+/* Los formularios de ciclo de cuenta se abren dentro del directorio. */
+.administracion .admin-acciones { min-width:0; overflow-wrap:anywhere; }
+.administracion .admin-acciones summary { cursor:pointer; min-height:44px; align-content:center; }
+.administracion .administracion-lista .admin-acciones { grid-column:1 / -1; }
+.administracion .admin-acciones textarea { min-height:4.5rem; }
+.administracion .admin-acciones ol li { margin-block:.75rem; }
+.administracion-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, .55fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.administracion-filtros label { margin: 0; }
+
+.admin-stats { margin-bottom: 20px; }
+.administracion-indicadores div { border: 1px solid #c8ddd1; border-radius: 10px; background: var(--ganado-suave); }
+.administracion-indicadores dd { font-size: clamp(1.45rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+.administracion-filtros { padding: 12px; border-radius: 10px; background: var(--crema); }
+.administracion-filtros .button { min-height: 44px; }
+.administracion-filtros :is(input, select) { width: 100%; min-width: 0; }
+.admin-directory h2 { margin-top: 0; }
+.administracion-lista li small { display: block; color: var(--texto-secundario); }
+
+.administracion-lista { display: grid; gap: 8px; padding: 0; list-style: none; }
+.administracion-lista li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr);
+  gap: 6px 14px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--borde);
+  border-radius: 9px;
+  background: var(--superficie);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .administracion-lista li,
+  .administracion-filtros { grid-template-columns: minmax(0, 1fr); }
+  .administracion-lista .access-badge { justify-self: start; }
+}
+
+.admin-encabezado { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; }
+.admin-encabezado p { margin:0; color:var(--texto-secundario); }
+.admin-encabezado h1 { margin-block:0 .4rem; }
+.admin-nav,.familia-nav { display:flex; flex-wrap:wrap; gap:.4rem; padding:.5rem; border-radius:.7rem; background:#edf4ef; margin-block:1rem; }
+.admin-nav .button[aria-current=page], .familia-nav .button[aria-current=page] { background:#166534; color:#fff; border-color:#166534; }
+.admin-nav .button[aria-current=page]:hover:not(:disabled),.familia-nav .button[aria-current=page]:hover:not(:disabled) { background:#123d2b; color:#fff; }
+.admin-confirmacion { width:min(calc(100% - 2rem),32rem); padding:clamp(1rem,4vw,1.6rem); border:1px solid #b4c6bb;
+  color:#123d2b; border-radius:1rem; text-wrap:pretty; overflow-wrap:anywhere; }
+.admin-confirmacion::backdrop { background:#14291dc0; }
+.admin-confirmacion h3 { margin-top:0; }
+.admin-cronologia { margin:0; padding:0; list-style:none; }
+.admin-cronologia li { border-inline-start:3px solid #166534; padding:.65rem .85rem; background:#f4f7f5; border-radius:.5rem; }
+.admin-cronologia time { display:block; color:var(--texto-secundario); font-size:.86rem; padding-bottom:.2rem; }
+.admin-cronologia dl { display:grid; gap:.45rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); margin-block:.75rem; }
+.admin-cronologia dt { font-weight:650; }
+.admin-cronologia dd { margin:0; overflow-wrap:anywhere; }
+.moderacion-anuncio { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem; padding:.55rem; overflow-wrap:anywhere; }
+.moderacion-anuncio [data-estado=PUBLICADO] { background:#e7f4ea; color:#155638; }
+.moderacion-anuncio [data-estado=RETIRADO] { background:#fce8eb; color:#7f2332; }

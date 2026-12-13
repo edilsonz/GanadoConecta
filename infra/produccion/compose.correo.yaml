@@ -1,0 +1,26 @@
+services:
+  backend:
+    environment:
+      GANADOCONECTA_CUENTAS_MODO: produccion
+      GANADOCONECTA_CUENTAS_CORREO_EXTERNO_ACTIVO: ${CORREO_EXTERNO_ACTIVO:?Autoriza expresamente el correo SMTP}
+      GANADOCONECTA_CUENTAS_BASE_PUBLICA: ${PUBLIC_ORIGIN:?Define PUBLIC_ORIGIN con HTTPS}
+      GANADOCONECTA_CUENTAS_SMTP_HOST: ${CORREO_SMTP_HOST:?Define el servidor SMTP}
+      GANADOCONECTA_CUENTAS_SMTP_PORT: ${CORREO_SMTP_PORT:-587}
+      GANADOCONECTA_CUENTAS_SMTP_USUARIO: ${CORREO_SMTP_USUARIO:?Define el usuario SMTP}
+      GANADOCONECTA_CUENTAS_SMTP_TIMEOUT_CONEXION: ${CORREO_SMTP_TIMEOUT_CONEXION:-2000}
+      GANADOCONECTA_CUENTAS_SMTP_TIMEOUT_LECTURA: ${CORREO_SMTP_TIMEOUT_LECTURA:-3000}
+      GANADOCONECTA_CUENTAS_SMTP_TIMEOUT_ESCRITURA: ${CORREO_SMTP_TIMEOUT_ESCRITURA:-3000}
+      GANADOCONECTA_CUENTAS_REMITENTE: ${CORREO_REMITENTE:?Define el remitente autorizado}
+      GANADOCONECTA_CUENTAS_REMITENTE_NOMBRE: ${CORREO_REMITENTE_NOMBRE:-GanadoConecta}
+      GANADOCONECTA_CUENTAS_CORREO_REAL_DESDE: ${CORREO_REAL_DESDE:-}
+    secrets:
+      - {source: smtp_clave, target: ganadoconecta.cuentas.smtp-clave}
+      - {source: correo_cifrado, target: ganadoconecta.cuentas.clave-cifrado}
+    networks: [web, datos, inferencia, salida_smtp]
+
+networks:
+  salida_smtp: {}
+
+secrets:
+  smtp_clave: {file: '${PROD_SECRETS_DIR:?Define PROD_SECRETS_DIR}/smtp-clave.txt'}
+  correo_cifrado: {file: '${PROD_SECRETS_DIR:?Define PROD_SECRETS_DIR}/correo-cifrado.txt'}

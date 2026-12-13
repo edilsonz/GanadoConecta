@@ -1,0 +1,75 @@
+.analisis-panel { min-width: 0; overflow-wrap: anywhere; }
+.analisis-workspace { display: grid; align-items: start; gap: 14px; }
+.analisis-resumen { min-width: 0; }
+.analisis-tarjeta {
+  min-width: 0;
+  margin-block: 12px;
+  padding: clamp(12px, 2.5vw, 22px);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  color: #183c30;
+}
+.analisis-tarjeta h3 { margin-top: 0; }
+.analisis-filtros, .analisis-resultados {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.analisis-filtros { align-items: end; }
+.analisis-filtros .form-field { min-width: 0; margin: 0; }
+.analisis-filtros :is(input, select) { min-width: 0; max-width: 100%; }
+.analisis-resultados section, .analisis-avisos li { min-width: 0; padding: 14px; border-radius: 12px; background: var(--acento-suave, var(--salvia)); }
+.analisis-resultados section h4 { color: var(--acento-texto); }
+.analisis-resultados section[data-modulo="produccion"] { grid-column: 1 / -1; }
+.analisis-filtros { padding: 14px; background: var(--crema); border-radius: 10px; }
+.analisis-filtros .button, .asistente-formulario .button { min-height: 44px; }
+.analisis-resultados h4, .analisis-avisos p { margin-block: 0 4px; }
+.analisis-avisos { display: grid; gap: 8px; padding: 0; list-style: none; }
+.asistente-formulario { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.asistente-formulario .form-field { min-width: 0; margin: 0; }
+.asistente-formulario input { max-width: 100%; }
+.asistente-formulario .button { justify-self: start; }
+.asistente-ambito { padding: 8px 10px; border-radius: 8px; color: var(--verde-bosque); background: var(--salvia); font-size: .83rem; }
+.asistente-conversacion article { display: grid; gap: 6px; margin: 10px 0; }
+.asistente-conversacion article :is(p,ul) { margin: 0; }
+.asistente-conversacion :is(.asistente-pregunta,.asistente-respuesta) { padding: 10px 12px; border-radius: 10px; }
+.asistente-pregunta { justify-self: end; background: var(--salvia); }
+.asistente-respuesta { background: var(--crema); border: 1px solid var(--borde); }
+.asistente-conversacion li { font-size: .85rem; }
+
+
+.asistente-encabezado, .asistente-sugerencias {
+  display: flex; flex-wrap: wrap; gap: .65rem; align-items: center;
+}
+.asistente-encabezado { justify-content: space-between; }
+.asistente-panel { border-top: 3px solid #0d9488; min-width: 0; }
+.asistente-formulario textarea { width: 100%; resize: vertical; }
+.asistente-conversacion { overflow-wrap: anywhere; }
+.asistente-respuesta { border-left: 3px solid #0d9488; padding-inline-start: .75rem; }
+.asistente-sugerencias button { min-height: 44px; white-space: normal; text-align: start; }
+
+.analisis-workspace { grid-template-columns: minmax(0, 1fr); }
+.analisis-resumen > .analisis-tarjeta { margin-block: 0; }
+.analisis-resumen > .analisis-tarjeta + .analisis-tarjeta { margin-top: 1rem; }
+.asistente-panel { margin-block: 0; }
+.asistente-conversacion { max-height: min(47dvh, 32rem); overflow-y: auto; overscroll-behavior-y: contain; }
+.asistente-conversacion:empty { display: none; }
+.asistente-respuesta { max-width: min(100%, 75ch); }
+.asistente-panel select { max-width: 100%; }
+@media (max-width: 767px) {
+  .asistente-conversacion { max-height: min(28dvh, 20rem); }
+  .asistente-panel .asistente-sugerencias { gap: .35rem; }
+}
+
+.asistente-hechos { display: flex; flex-wrap: wrap; gap: .55rem; margin-block: .75rem; }
+.asistente-hechos > div { flex: 1 0 7.75rem; padding: .55rem .65rem; border-radius: .6rem; background: var(--salvia); }
+.asistente-hechos dt, .asistente-hechos time { font-size: .83rem; }
+.asistente-hechos dd { margin: 0; font-weight: 650; }
+
+@media (max-width: 767px) {
+  .asistente-conversacion { max-height: min(24dvh, 16rem); }
+  .asistente-formulario textarea { min-height: 3.5rem; scroll-margin-block: 6rem 1rem; }
+}
+.asistente-conversacion:focus-visible { outline: 2px solid var(--verde-bosque); outline-offset: 3px; }

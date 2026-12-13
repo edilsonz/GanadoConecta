@@ -11,12 +11,12 @@ de calidad y restricciones definidos.
 
 ## 2. Organización general
 
-GanadoConecta utilizará una arquitectura cliente-servidor con
+GanadoConecta utiliza una arquitectura cliente-servidor con
 un backend monolítico modular organizado mediante Clean Architecture.
 
-El análisis inteligente se ejecutará en un servicio propio independiente.
-La solución incluirá una aplicación web, un backend principal,
-una base de datos y las integraciones necesarias.
+La aplicación web, el backend principal y PostgreSQL funcionan en el
+entorno local. El análisis inteligente se prevé como servicio propio
+independiente.
 
 La solución incorporará Redis como caché del catálogo público.
 PostgreSQL seguirá siendo la fuente principal de información
@@ -26,33 +26,38 @@ y conservará los datos permanentes.
 
 | Elemento | Tecnología | Responsabilidad |
 |---|---|---|
-| Aplicación web | React | Presentar formularios, historiales, calendario, reportes y catálogo de anuncios. |
+| Aplicación web | React, TypeScript y PWA | Interfaz responsiva en español y «Mi ganado». IndexedDB conserva contexto local y operaciones pendientes en los flujos habilitados. |
 | Backend principal | Java y Spring Boot | Exponer la API REST, verificar permisos, ejecutar casos de uso y coordinar las operaciones. |
-| Base de datos | PostgreSQL | Conservar usuarios, animales, historiales, actividades, anuncios y tareas persistentes. |
-| Caché | Redis | Almacenar temporalmente resultados de consultas frecuentes del catálogo público para reducir accesos repetidos a PostgreSQL. |
-| Servicio propio de IA | Python y FastAPI | Analizar registros históricos e identificar patrones o variaciones productivas. |
-| Almacenamiento de fotografías | Solución pendiente de selección | Conservar archivos de imagen; sus referencias y metadatos se almacenarán en PostgreSQL. |
-| Proveedor externo de notificaciones | Proveedor pendiente de selección | Enviar recordatorios y alertas mediante los canales que se definan. |
+| Base de datos | PostgreSQL, JDBC y Flyway | Conserva los registros del sistema. Las migraciones V1–V16 reproducen el esquema actual. |
+| Caché | Redis · pendiente | Guardará resultados públicos del catálogo. Hoy las consultas llegan a PostgreSQL. |
+| Servicio propio de IA | Python y FastAPI · pendiente | Analizará registros históricos y ofrecerá orientación con fuentes. |
+| Almacenamiento de fotografías | Adaptador a directorio privado en desarrollo | Conserva archivos de imagen con referencias en PostgreSQL. El proveedor definitivo está pendiente. |
+| Proveedor externo de notificaciones | Pendiente | Entregará avisos por canales por definir. La agenda ya muestra recordatorios internos. |
 
-El servicio de IA forma parte de GanadoConecta, aunque se despliegue
-de manera independiente. El proveedor de notificaciones es externo.
+El diseño previsto sitúa el servicio de IA dentro de GanadoConecta y al
+proveedor de notificaciones en su entorno externo.
 
 ### Diagrama general de la arquitectura
 
-![Arquitectura general de GanadoConecta](../../img/Figura_1_Estilo_GanadoConecta.png)
+![Contenedores de la arquitectura actual de GanadoConecta](../04-modelo-c4/diagramas/nivel-2-contenedores.svg)
 
-*Figura 1. Arquitectura cliente-servidor de GanadoConecta,
-con backend monolítico modular y servicio propio de IA independiente.*
+[C4 y fuente editable](../04-modelo-c4/Nivel2-DiagramaContenedores.md) ·
+[Figura histórica de arquitectura general](../../img/historico/Figura_1_Estilo_GanadoConecta.png) ·
+[Despliegue local y sincronización](diagramas/README.md)
+
+Las integraciones futuras y responsabilidades lógicas de las secciones
+siguientes documentan el diseño previsto. Los cinco paquetes de la API en
+ejecución se identifican en el [C4 nivel 3](../04-modelo-c4/Nivel3-DiagramaComponentes.md).
 
 ## 4. Módulos del backend
 
 | Módulo | Responsabilidad | Requisitos relacionados |
 |---|---|---|
-| Usuarios y acceso | Registro, inicio de sesión, perfil, permisos y gestión administrativa de usuarios. | RF01, RF11 |
-| Animales | Registro, edición y consulta individual de animales. | RF02 |
-| Seguimiento ganadero | Historial y registros sanitarios, reproductivos y productivos. | RF03–RF06 |
+| Usuarios y acceso | Cuentas individuales, ganaderías, acceso familiar autorizado y administración de usuarios. | RF01, RF11, RF21 |
+| Animales | Registro flexible individual/masivo, identificación única, categorías, nacimientos y genealogía. | RF02, RF05, RF18, RF20 |
+| Seguimiento ganadero | Historial, controles individuales y campañas colectivas con asociación por animal. | RF03–RF06, RF22 |
 | Calendario y alertas | Actividades programadas, recordatorios y alertas de seguimiento. | RF07, RF09 |
-| Análisis inteligente | Solicitud de análisis y gestión de resultados del servicio de IA. | RF08, RF09 |
+| Análisis inteligente | Análisis y conversación sobre datos autorizados y orientación general con fuentes; sin diagnosticar ni prescribir. | RF08, RF09, RF19 |
 | Reportes | Consulta de reportes sanitarios, reproductivos y productivos y estadísticas básicas autorizadas. | RF10, RF11 |
 | Anuncios | Publicación, búsqueda, estados, contacto autorizado, reportes y moderación. | RF12–RF16 |
 
@@ -168,3 +173,23 @@ Su configuración se ajustará según las mediciones de rendimiento.
 
 La separación de nuevos servicios se evaluará según
 las necesidades de crecimiento del sistema.
+
+## 10. Extensión aprobada para PWA y colaboración
+
+Las decisiones ADR-12–ADR-15 complementan la arquitectura original.
+El cliente mantiene IndexedDB y una cola local; estos datos no sustituyen
+PostgreSQL. La interfaz distingue pendiente, sincronizado, conflicto y error.
+La API recibe operaciones de RF17 y delega en los mismos casos de uso del
+monolito, verificando identidad, membresía, permisos, versión y duplicados.
+La identidad se obtiene de la autenticación, no de un actor declarado por el cliente.
+No se incorporan servicios independientes para sincronización o fotografías.
+Los recordatorios individuales y colectivos siguen en Calendario, sin IA.
+
+Nacimientos/parentescos pertenecen a Animales y colaboran con los eventos
+reproductivos de Seguimiento. La venta no transfiere fichas ni historiales.
+La genealogía pública es una proyección autorizada, separada del historial.
+El formato concreto de claves, lotes, contratos y conflictos se definirá en SPEC.
+
+La figura PNG es la vista original; su actualización gráfica está pendiente
+por ausencia de fuente editable. Las relaciones vigentes están descritas en
+los [documentos C4](../04-modelo-c4/Nivel2-DiagramaContenedores.md).

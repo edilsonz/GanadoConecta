@@ -1,0 +1,110 @@
+:is(.account-page, .centro-cuenta, .cuenta-primera-ganaderia) {
+  --cuenta-bosque: #123D2B;
+  --cuenta-primario: #22A06B;
+  --cuenta-verde: #166534;
+  --cuenta-fondo: #F4F7F5;
+  --cuenta-superficie: #FFFFFF;
+  --cuenta-azul: #3B82F6;
+  --cuenta-ambar: #F59E0B;
+  --cuenta-coral: #E05D68;
+  --cuenta-violeta: #8B5CF6;
+  --cuenta-borde: #d8e4dc;
+}
+
+.account-page { gap: clamp(16px, 3vw, 44px); }
+.account-page .account-page-content {
+  align-self: center;
+  width: min(100%, 31rem);
+  padding: clamp(16px, 3vw, 30px);
+  background: var(--cuenta-superficie);
+  border: 1px solid var(--cuenta-borde);
+  border-radius: 16px;
+}
+.account-page h1 { font: 750 clamp(1.75rem, 3vw, 2.65rem)/1.1 var(--sans, system-ui); letter-spacing: -.025em; }
+.account-page form, .cuenta-flujo, .cuenta-resultado { display: grid; gap: 16px; }
+.cuenta-flujo h1, .cuenta-resultado h1, .cuenta-flujo p, .cuenta-resultado p { margin: 0; }
+.account-page .account-description, .cuenta-nota { color: var(--texto-secundario); }
+.cuenta-nota, .cuenta-direccion { font-size: .94rem; overflow-wrap: anywhere; }
+.cuenta-direccion { font-weight: 680; }
+.cuenta-ayuda, .cuenta-acciones { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.cuenta-ayuda { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--cuenta-borde); }
+.cuenta-acciones > :is(a, button), .cuenta-ayuda > a { min-height: 44px; align-content: center; }
+.cuenta-input-icono { position: relative; display: flex; align-items: center; width: 100%; }
+.cuenta-input-icono > svg { position: absolute; inset-inline-start: 12px; width: 18px; pointer-events: none; color: #435d4b; }
+.cuenta-input-icono > input { padding-inline-start: 2.5rem; width: 100%; }
+.password-control.cuenta-input-icono > input { padding-inline-end: 3.2rem; }
+.password-control.cuenta-input-icono > button {
+  display: grid; place-items: center; inset-inline-end: 3px;
+  min-height: 44px; min-width: 44px; padding: 0; color: var(--cuenta-bosque, #123D2B);
+}
+
+.cuenta-barra, .centro-cuenta { width: min(100% - 32px, 66rem); margin-inline: auto; }
+.cuenta-barra { display: flex; justify-content: flex-end; margin-block: 12px; }
+.centro-cuenta {
+  display: grid; gap: 18px; padding: clamp(12px, 2vw, 24px);
+  background: var(--cuenta-fondo); border-radius: 16px; margin-bottom: 28px;
+}
+.centro-identidad {
+  display: flex; align-items: center; gap: clamp(14px, 3vw, 26px);
+  padding: clamp(16px, 4vw, 32px); background: var(--cuenta-bosque); color: #fff; border-radius: 16px;
+}
+.centro-identidad > div { min-width: 0; overflow-wrap: anywhere; }
+.centro-identidad h1 { font: 750 clamp(1.5rem, 3vw, 2.25rem)/1.15 var(--sans, system-ui); letter-spacing: -.02em; }
+.centro-identidad p { margin: 4px 0 10px; color: #d7eadf; }
+.centro-avatar { display: grid; place-items: center; flex: 0 0 clamp(64px, 7vw, 80px); aspect-ratio: 1; border-radius: 50%;
+  background: #def5e7; color: var(--cuenta-bosque); border: 2px solid var(--cuenta-primario); font-size: 1.5rem; font-weight: 750; }
+.centro-verificacion { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: #e8f3ed;
+  color: var(--cuenta-bosque); font-size: .86rem; font-weight: 700; }
+.centro-verificacion svg { width: 18px; height: 18px; }
+.centro-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border: 1px solid var(--cuenta-borde);
+  background: var(--cuenta-superficie); border-radius: 14px; }
+.centro-nav .button { min-width: 0; min-height: 44px; display: flex; gap: 6px; align-items: center; justify-content: center;
+  padding: 6px; color: var(--cuenta-bosque); border: 1px solid transparent; border-radius: 10px; background: transparent; white-space: normal; }
+.centro-nav .button[aria-current] { background: #e2f2e9; color: #0d4a29; border-color: #9cc8ac; }
+.centro-nav .button:hover { background: #edf5ef; }
+.centro-nav svg { width: 20px; flex-shrink: 0; }
+.centro-formulario, .centro-contenido { display: grid; gap: 16px; min-width: 0; }
+.centro-formulario > button { justify-self: start; }
+.centro-superficie, .centro-tarjeta, .centro-sesiones li {
+  padding: clamp(16px, 2.8vw, 24px); background: var(--cuenta-superficie); border: 1px solid var(--cuenta-borde); border-radius: 14px;
+}
+.centro-formulario :is(h2, h3), .centro-formulario p { margin: 0; }
+.centro-formulario :is(h2, h3) { color: var(--cuenta-bosque); }
+.centro-formulario h2 { font: 750 1.44rem/1.2 var(--sans, system-ui); }
+.centro-formulario p { color: var(--texto-secundario); overflow-wrap: anywhere; }
+.centro-titulo { display: grid; gap: 4px; }
+.centro-campos, .centro-seguridad, .cuenta-primera-ganaderia {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 2vw, 22px);
+}
+.centro-dato { display: grid; gap: 3px; align-content: start; overflow-wrap: anywhere; }
+.centro-enlace { display: inline-flex; align-items: center; justify-self: start; min-height: 44px;
+  color: var(--cuenta-verde); text-decoration: underline; text-underline-offset: .2em; padding: 0; border: 0;
+  background: none; cursor: pointer; font: inherit; text-align: start; }
+.centro-tarjeta, .cuenta-primera-tarjeta { min-width: 0; display: grid; justify-items: start; align-content: start; gap: 8px; }
+.centro-tarjeta strong { font-size: .92rem; color: #405951; }
+.centro-tarjeta .button { margin-top: 4px; }
+.cuenta-medallon { display: inline-grid; place-items: center; width: 48px; aspect-ratio: 1; border-radius: 50%;
+  color: #14552e; background: #e5f6ea; border: 1px solid #bfdac8; }
+.cuenta-medallon[data-tono="azul"] { border-color: var(--cuenta-azul); background: #eaf3ff; color: #174a90; }
+.cuenta-medallon[data-tono="ambar"] { border-color: var(--cuenta-ambar); background: #fff4da; color: #764500; }
+.cuenta-medallon[data-tono="coral"] { border-color: var(--cuenta-coral); background: #fff0f2; color: #8e2936; }
+.cuenta-medallon[data-tono="violeta"] { border-color: var(--cuenta-violeta); background: #f1eaff; color: #5224a3; }
+.centro-sesiones { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.centro-sesiones li, .centro-riesgo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.centro-riesgo { background: #fff2f2; border: 1px solid #eabcbe; border-radius: 14px; padding: 16px; }
+.centro-riesgo > svg { color: #8e2936; }
+.cuenta-google { display: grid; justify-items: start; gap: 8px; margin-block: 12px; }
+.cuenta-primera-ganaderia { grid-column: 1 / -1; }
+.cuenta-primera-tarjeta { background: var(--cuenta-superficie); border: 1px solid var(--cuenta-borde); border-radius: 14px; padding: 20px; }
+.cuenta-primera-tarjeta .farm-create { width: 100%; }
+.cuenta-primera-ganaderia :is(h3, p) { margin: 0; }
+.cuenta-primera-panel, .cuenta-primera-panel > div { display: contents; }
+
+@media (max-width: 600px) {
+  .cuenta-barra, .centro-cuenta { width: calc(100% - 20px); }
+  .centro-campos, .centro-seguridad, .cuenta-primera-ganaderia { grid-template-columns: minmax(0, 1fr); }
+  .centro-nav .button { flex-direction: column; font-size: .84rem; }
+  .centro-sesiones li, .centro-riesgo { grid-template-columns: auto minmax(0, 1fr); }
+  .centro-sesiones li > button, .centro-riesgo > :last-child { grid-column: 1 / -1; }
+  .account-page .account-page-content { padding: 18px 16px; }
+}

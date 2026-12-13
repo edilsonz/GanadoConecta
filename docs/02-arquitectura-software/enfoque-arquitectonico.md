@@ -18,9 +18,9 @@ organiza sus responsabilidades internas.
 | Parte | Responsabilidad | Ejemplos en GanadoConecta |
 |---|---|---|
 | Dominio | Representar entidades y reglas fundamentales del negocio. | Animal, control sanitario, registro de peso, evento reproductivo y anuncio. |
-| Aplicación | Coordinar casos de uso y definir los contratos que necesitan. | RegistrarAnimal, RegistrarPeso, PublicarAnuncio, ConsultarAnuncios, RegistrarVenta y SolicitarAnalisis. |
+| Aplicación | Coordinar casos de uso y definir los contratos que necesitan. | RegistrarAnimal, ControlPeso, CatalogoAnuncios y RegistrarVenta. |
 | Adaptadores de interfaz | Transformar solicitudes y respuestas entre los formatos externos y los modelos internos. | Controladores REST, DTO y respuestas públicas del catálogo. |
-| Infraestructura | Implementar persistencia, caché, comunicación y configuración tecnológica. | Spring Data JPA, PostgreSQL, cliente Redis, cliente FastAPI, notificaciones y almacenamiento de fotografías. |
+| Infraestructura | Implementar persistencia, comunicación y configuración tecnológica. | JDBC/PostgreSQL, unidad de trabajo, Flyway y almacenamiento local de fotografías. Redis, FastAPI y notificaciones externas están previstos. |
 
 La aplicación web React es un cliente de la API.
 No forma parte del núcleo del backend.
@@ -45,10 +45,10 @@ el caso de uso conocerá el contrato y no la implementación concreta.
 
 ### Diagrama del enfoque arquitectónico
 
-![Clean Architecture de GanadoConecta](../../img/Figura_2_Clean_Architecture.png)
+![Dependencias actuales del alta individual de ganado](diagramas/clean-architecture.svg)
 
-*Figura 2. Clean Architecture de GanadoConecta, con Redis
-integrado mediante un contrato del núcleo y un adaptador.*
+[Fuente Draw.io, página 1](diagramas/ganadoconecta-tecnico.drawio) ·
+[Figura histórica del enfoque con Redis](../../img/historico/Figura_2_Clean_Architecture.png)
 
 ## 4. Contratos y adaptadores
 
@@ -163,3 +163,13 @@ Clean Architecture organizará el código resultante.
 
 La separación permitirá probar reglas de negocio sin ejecutar
 PostgreSQL, Redis o el servicio real de IA.
+
+## 11. Contratos a precisar tras la consolidación
+
+La persistencia de ganaderías, membresías, parentescos, campañas y operaciones
+sincronizadas utilizará contratos del núcleo. Sus nombres y firmas se definirán
+en las SPEC. IndexedDB será un adaptador del cliente, sin introducir dependencias
+del navegador en el dominio Java. La API de sincronización invoca casos de uso
+con autorización y transacción; no escribe directamente en tablas omitiendo reglas.
+El adaptador FastAPI cubre también RF19 y el adaptador de fotografías se mantiene
+sin microservicio adicional. No es necesario crear una interfaz por cada clase.

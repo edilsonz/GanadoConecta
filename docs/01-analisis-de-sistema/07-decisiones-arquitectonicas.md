@@ -6,8 +6,9 @@ Las decisiones arquitectónicas de GanadoConecta responden a los
 drivers identificados y establecen una base para implementar
 la primera versión del sistema.
 
-Su estado es propuesto para implementación. El cumplimiento
-se verificará mediante revisión del código y pruebas.
+Las decisiones de arquitectura están aprobadas por el responsable del proyecto
+para orientar la implementación. Esto no constituye implementación, pruebas
+ejecutadas ni aprobación docente. Los detalles abiertos siguen pendientes.
 
 ## 2. Decisiones
 
@@ -23,7 +24,11 @@ se verificará mediante revisión del código y pruebas.
 | ADR-08 | Módulo de anuncios con información pública y estados controlados. | DA01, DA02, DA08 | Permite gestionar las publicaciones y su moderación, protegiendo el historial privado de los animales. | Respuestas públicas específicas; estados de borrador, publicado, pausado, retirado y vendido, con un control de moderación diferenciado. |
 | ADR-09 | Tareas persistentes para análisis y notificaciones. | DA03, DA04 | Las solicitudes deben recuperarse y reintentarse después de una falla sin perder las tareas pendientes. | Registro de tareas, estados e intentos en PostgreSQL; ejecución en segundo plano y reintentos limitados con control de duplicados. |
 | ADR-10 | Consultas optimizadas y almacenamiento separado de fotografías. | DA05 | Los listados requieren consultas eficientes y las fotografías necesitan almacenamiento adecuado para archivos. | Paginación e índices en PostgreSQL; fotografías en almacenamiento de archivos u objetos, con referencias y metadatos en la base de datos. |
-| ADR-11 | Redis como caché del catálogo público. | DA01, DA02, DA05, DA06 | Reduce consultas repetidas a PostgreSQL y permite mantener el acceso a la caché detrás de un contrato. | Caché de resultados públicos con caducidad, invalidación tras cambios confirmados y consulta a PostgreSQL cuando no exista una entrada o Redis falle. |
+| ADR-11 | Redis como caché del catálogo público. | DA01, DA02, DA05, DA06 | Reduce consultas repetidas a PostgreSQL y permite mantener el acceso a la caché detrás de un contrato. | Caché de resultados públicos con caducidad, invalidación tras cambios confirmados y consulta a PostgreSQL cuando no exista una entrada o Redis falle. La Etapa 3 mantiene la caché en el listado público y verifica detalle, fotos y selecciones contra PostgreSQL. |
+| ADR-12 | React PWA Offline-First con IndexedDB y sincronización. | DA07, DA09, DA01, DA02 | Permite trabajo parcial sin conexión manteniendo la autoridad del servidor. | Cola local y estados pendiente/sincronizado/error; backend revalida identidad, permisos, pertenencia y versión, y evita duplicados. |
+| ADR-13 | Colaboración familiar por ganadería con cuentas individuales. | DA01, DA02 | La propiedad individual no representa por sí sola el acceso familiar autorizado. | Membresías y permisos en cada caso de uso, sin compartir credenciales; matriz exacta de roles pendiente. |
+| ADR-14 | Genealogía privada con proyección pública autorizada. | DA01, DA02, DA08 | Permite informar sobre parentescos sin publicar el historial completo. | Anuncios muestran solo genealogía autorizada; venta conserva historial sin transferencia automática. |
+| ADR-15 | IA conversacional y análisis en el servicio FastAPI existente. | DA01, DA03, DA06 | Aprovecha el servicio independiente sin crear otro microservicio. | Datos propios filtrados por permisos y orientación con fuentes confiables, sin diagnosticar ni prescribir. Modelo, corpus y contratos pendientes. |
 
 ## 3. Consecuencias y consideraciones
 
@@ -118,3 +123,34 @@ versión. Su configuración y beneficio se evaluarán mediante pruebas.
 
 La separación de nuevos servicios se evaluará según las mediciones
 y las necesidades de crecimiento del sistema.
+
+## 6. Consecuencias de la consolidación
+
+ADR-02 se amplía con ADR-12; ADR-07 con ADR-13; ADR-08 con ADR-14;
+ADR-05/06 con ADR-15. ADR-01/03/04/09/10/11 se conservan.
+Fotografías usa el adaptador de ADR-06/10, sin servicio adicional.
+La conversación no concede a la IA acceso directo irrestricto a PostgreSQL.
+La autorización y los filtros se aplican en el backend antes de entregar datos.
+
+La sincronización es una capacidad de la API y los casos de uso del monolito,
+no una segunda fuente principal ni un módulo que omita las reglas de negocio.
+Los reintentos deben producir un único efecto; no se promete transporte
+«exactamente una vez». Una versión incompatible debe producir un conflicto
+explícito, sin sobrescribir silenciosamente. Retención de identificadores,
+formato de operaciones y resolución de conflictos están pendientes de SPEC.
+
+Los recordatorios programados no dependen de IA. ADR-09 conserva análisis
+diferidos y notificaciones mediante tareas persistentes; el modo de respuesta,
+tiempos de espera y ejecución del asistente quedan por especificar.
+
+
+## Aplicación de ADR en la Etapa 5
+
+ADR-04 y ADR-07 se aplican al ciclo de cuentas con auditoría y revocación de sesiones en una sola transacción y serialización de mutaciones que puedan retirar al último administrador activo. ADR-06 mantiene la generación de PDF y Excel en un adaptador del monolito. Los avisos internos se calculan a partir del calendario y una preferencia personal, sin activar los canales externos de ADR-09. ADR-11 y ADR-12 mantienen las exportaciones fuera de Redis, del Service Worker y de IndexedDB. La propuesta de transferencia permanece en SPEC-04, sujeta a aprobación.
+
+## Aplicación de ADR en la Etapa 6
+
+- **ADR-04, ADR-07, ADR-12 y ADR-13.** React y PostgreSQL mantienen los límites entre la sesión remota, la membresía y el desbloqueo offline. IndexedDB V5 cifra el contenido de fichas, sobres y recibos por ámbito, usando AES-256-GCM y PBKDF2-HMAC-SHA256 con 600 000 iteraciones. La migración verifica y sustituye filas de forma atómica por cuenta y ganadería. La autorización local termina a las 168 horas y el servidor revalida cada envío. La revocación se conoce al restablecer la conexión. El Service Worker queda reservado a los recursos de la aplicación y las respuestas privadas no se guardan en Cache Storage.
+- **ADR-14.** Spring Boot reúne hechos autorizados y el servicio interno FastAPI solicita inferencia a Qwen3 mediante Ollama. Spring vuelve a comprobar sesión y permisos antes de entregar una respuesta. La conversación se conserva en memoria y el modelo carece de acceso a PostgreSQL. El corpus general sigue desactivado. La cancelación en React descarta respuestas tardías; la interrupción efectiva de una inferencia ya iniciada sigue sin verificarse.
+
+[Persistencia y recibos](../05-preparacion-implementacion/02-modelo-datos-y-reglas.md#persistencia-de-etapa-6) · [Alcance de evaluación](../../specs/SPEC-12-analisis-alertas-asistente/tasks.md#validación-etapa-6).

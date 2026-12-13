@@ -2,6 +2,18 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.crt
+*.dpapi
+*.p12
+*.pfx
+*.jks
+*.keystore
+fotos-privadas/
+infra/produccion/*.env
+infra/produccion/secretos/
+infra/produccion/respaldos/
 
 # React
 node_modules/
@@ -26,3 +38,9 @@ Thumbs.db
 
 # Configuración local de editores
 .idea/
+# Metadatos de compilación y verificaciones locales
+*.tsbuildinfo
+.cache/
+playwright-report/
+**/playwright/.auth/
+test-results/

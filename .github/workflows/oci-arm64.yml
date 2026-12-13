@@ -1,0 +1,50 @@
+name: Empaquetado OCI ARM64
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/oci-arm64.yml'
+      - 'infra/produccion/**'
+      - 'tests/infra/oci-arm64.sh'
+      - 'tests/infra/digest-oci.py'
+      - 'tests/infra/escanear-oci.sh'
+      - 'tests/e2e/demostracion-integral.mjs'
+      - 'backend/**'
+      - 'frontend/**'
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/oci-arm64.yml'
+      - 'infra/produccion/**'
+      - 'tests/infra/oci-arm64.sh'
+      - 'tests/infra/digest-oci.py'
+      - 'tests/infra/escanear-oci.sh'
+      - 'tests/e2e/demostracion-integral.mjs'
+      - 'backend/**'
+      - 'frontend/**'
+
+permissions:
+  contents: read
+
+jobs:
+  oci-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Arranque aislado en ARM64
+        env:
+          GC_SMOKE_RESTAURACION: '1'
+          GC_SMOKE_RESULTADOS: ${{ runner.temp }}/oci-arm64
+        run: |
+          test "$(uname -m)" = aarch64
+          bash tests/infra/oci-arm64.sh
+      - name: Inventario y escaneo ARM64
+        run: bash tests/infra/escanear-oci.sh "gc-arm64-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "${RUNNER_TEMP}/oci-arm64"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: oci-arm64-etapa7
+          path: ${{ runner.temp }}/oci-arm64
+          if-no-files-found: error

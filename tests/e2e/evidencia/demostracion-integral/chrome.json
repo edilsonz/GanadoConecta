@@ -1,0 +1,83 @@
+{
+  "resultados": [
+    {
+      "nombre": "Portada actualizada y catálogo de visitante",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Dashboard y listado de 30 vacunos",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Ficha, sanidad, reproducción, peso y genealogía",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Calendario con campañas y acceso familiar",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Reportes calculados",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Inferencia local con referencias de Lucero",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Administración de plataforma sintética",
+      "estado": "APROBADO"
+    },
+    {
+      "nombre": "Alta offline en ganadería separada y confirmación al reconectar",
+      "estado": "APROBADO",
+      "detalle": "Alta previa comprobada en una sesión independiente. Se mantuvo una sola copia."
+    },
+    {
+      "nombre": "Reapertura de la portada PWA sin red",
+      "estado": "APROBADO"
+    }
+  ],
+  "respuestas": [
+    {
+      "tema": "PESO",
+      "pregunta": "¿Cuánto cambió el peso entre sus últimos pesajes?",
+      "texto": "Asistente Variación registrada: +5 kg del 14/10/2026 al 13/11/2026.",
+      "fechas": [
+        "2026-10-14",
+        "2026-11-13"
+      ]
+    },
+    {
+      "tema": "PESO",
+      "pregunta": "¿Cuáles son los dos últimos pesos registrados de Lucero?",
+      "texto": "Asistente Últimos dos pesajes registrados: 490 kg el 14/10/2026 y 495 kg el 13/11/2026.",
+      "fechas": [
+        "2026-10-14",
+        "2026-11-13"
+      ]
+    },
+    {
+      "tema": "SANIDAD",
+      "pregunta": "¿Qué registros sanitarios constan para Lucero?",
+      "texto": "Asistente Evento sanitario del 28/11/2026: vacunación. Evento sanitario del 07/11/2026: vacunación. Evento sanitario del 01/11/2026: revisión veterinaria. Evento sanitario del 31/10/2026: tratamiento sanitario. Evento sanitario del 30/10/2026: baño antiparasitario. Evento sanitario del 29/10/2026: desparasitación.",
+      "fechas": [
+        "2026-11-28",
+        "2026-11-07",
+        "2026-11-01",
+        "2026-10-31",
+        "2026-10-30",
+        "2026-10-29"
+      ]
+    },
+    {
+      "tema": "REPRODUCCION",
+      "pregunta": "¿Qué eventos reproductivos constan para Lucero?",
+      "texto": "Asistente Evento reproductivo del 03/03/2026: evaluación de gestación (confirmada). Evento reproductivo del 02/01/2026: monta.",
+      "fechas": [
+        "2026-03-03",
+        "2026-01-02"
+      ]
+    }
+  ]
+}
