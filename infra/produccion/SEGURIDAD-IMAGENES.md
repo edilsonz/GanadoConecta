@@ -76,3 +76,19 @@ Se escanearon las dos imágenes oficiales seleccionadas por digest con Trivy 0.7
 | `linux/arm64` | `sha256:e5f8ac607c7d44a0da3a42712a3e978b75fb1757e9f3e1488cd0cca4dbec76e9` |
 
 Para el servidor definitivo, registrar los IDs de las imágenes aprobadas, mantener PostgreSQL en la red privada, limitar el acceso SQL y resolver o aceptar el riesgo residual de Trixie antes de publicar. [Procedimiento EC2](AWS-EC2.md) · [Perfil OCI ARM64](OCI-ARM64.md)
+
+## Candidato PostgreSQL de Etapa 7
+
+Debian conserva CVE-2026-6653 en Trixie y marca ese aviso sin actualización específica. PGDG entrega PostgreSQL 17 sobre Ubuntu Noble mediante un repositorio APT firmado, con paquetes para AMD64 y ARM64. Ubuntu corrige el aviso en libxml2 `2.9.14+dfsg-1.3ubuntu3.8` o posterior. El Dockerfile alternativo fija el índice OCI de Ubuntu, verifica la huella SHA-256 de la clave pública del repositorio y exige la versión corregida de libxml2. Solo reutiliza el inicializador de la imagen oficial de PostgreSQL y el binario gosu ya aprobado. Los paquetes de ejecución se resuelven desde Noble y PGDG. [Debian](https://security-tracker.debian.org/tracker/CVE-2026-6653) · [Ubuntu](https://ubuntu.com/security/CVE-2026-6653) · [PostgreSQL PGDG](https://www.postgresql.org/download/linux/ubuntu/).
+
+Trivy 0.76.2 escaneó el archivo OCI AMD64 del candidato con la base del 12 de diciembre de 2026 a las 20:11 de Lima. PostgreSQL 17.12 Noble obtuvo 0 críticos, 0 altos, 62 moderados, 10 bajos y 6 de severidad desconocida. CVE-2026-6653 no aparece. La referencia Trixie tenía 1 crítico y 75 altos. Agrupar las coincidencias de Trixie por paquete fuente evita contar los distintos binarios de util-linux, libxml2 y OpenSSL como fallos independientes. El procesamiento XML requiere una ruta que invoque la biblioteca. Los avisos de herramientas de montaje se mitigan con contenedores sin privilegios elevados. Los paquetes presentes y los datos de seguridad del proveedor siguen siendo necesarios para juzgar cada aviso residual.
+
+| Identidad OCI AMD64 de Noble | SHA-256 |
+|---|---|
+| Configuración | `b58e73d38b6f7ebd656a3fc3745484c6cf55e9e2323e2ef7d7fdffca127ec464` |
+| Manifiesto AMD64 | `cacec0e73bd4a731304d0251be5ba7e3b9fad94ee8ecd476abb5f6af2312aa2f` |
+| Índice local de BuildKit con atestación | `ab739c7cd9a0b3927fcd8388a4820dd4daffba01afc97a51857f49f0d1d0a934` |
+
+El índice local de BuildKit contiene el manifiesto AMD64 y su atestación. No existe digest registrado de esta construcción ni imagen ARM64 ejecutada con este cambio. El procedimiento de CI usa un runner ARM64 nativo para arrancar y exportar el candidato, comprobar Flyway, SCRAM, redes, HTTPS y exportaciones, y adjuntar el análisis y SBOM.
+
+El Compose principal selecciona `ganadoconecta/postgres-noble` con `POSTGRES_NOBLE_TAG` obligatorio y el volumen `postgres_noble`. El arranque rechaza una base sin marcador de inicialización Noble, una imagen de otra distribución o una versión de libxml2 anterior a la corrección. Trixie queda para recuperación histórica mediante el checkout anterior o el Dockerfile separado `postgres.trixie.Dockerfile`, en un proyecto aislado. La sustitución de volumen exige [restauración lógica](RESPALDO-Y-RECUPERACION.md#migración-lógica-desde-trixie-a-noble), la validación ARM64 del PR y autorización de publicación.

@@ -39,16 +39,18 @@ La inicialización crea `ganadoconecta_app` como rol sin privilegios de superusu
 
 ## 2. Construir e iniciar
 
-Editar `/srv/ganadoconecta/produccion.env` con el dominio, puerto e interfaz autorizada. Definir `RELEASE_TAG` para la aplicación y `DATA_TAG` para PostgreSQL, Redis y respaldo. Pueden coincidir inicialmente. Mantener `IA_ACTIVA=false` y definir `PUBLIC_ORIGIN` sin barra final. Ejecutar los comandos desde la raíz del repositorio. El ensayo de referencia utilizó Linux `amd64` en Docker. El servidor final necesita Docker Engine con Compose v2, `openssl`, `curl` y acceso a las imágenes aprobadas.
+Editar `/srv/ganadoconecta/produccion.env` con el dominio, puerto e interfaz autorizada. Definir `RELEASE_TAG` para la aplicación, `DATA_TAG` para Redis y el valor obligatorio `POSTGRES_NOBLE_TAG` para PostgreSQL 17.12 y respaldo. Mantener `IA_ACTIVA=false` y definir `PUBLIC_ORIGIN` sin barra final. Ejecutar desde la raíz del repositorio con Docker Engine, Compose v2, `openssl`, `curl` y las imágenes aprobadas para el servidor. Si el proyecto ya tiene datos en Trixie, realizar primero la [migración lógica en otro proyecto](RESPALDO-Y-RECUPERACION.md#migración-lógica-desde-trixie-a-noble).
 
 ```sh
 dc() { docker compose --env-file /srv/ganadoconecta/produccion.env -f infra/produccion/compose.yaml -p ganadoconecta "$@"; }
-unset RELEASE_TAG DATA_TAG IA_ACTIVA COMPOSE_PROFILES
+unset RELEASE_TAG DATA_TAG POSTGRES_NOBLE_TAG IA_ACTIVA COMPOSE_PROFILES
 dc config --quiet
 dc config --images
 ```
 
 Preparar las imágenes antes de abrir el tráfico. Si se construyen en el servidor, usar `dc build frontend backend postgres redis`. PostgreSQL y Redis parten de bases oficiales fijadas por digest y reciben parches de sus repositorios de sistema. El servicio de respaldo usa la misma imagen de PostgreSQL. Escanear las imágenes resultantes por sus identificadores porque los paquetes de los repositorios pueden cambiar entre compilaciones. Si se reciben imágenes aprobadas como archivo, verificar su checksum y cargarlas con `docker load --input /ruta/ganadoconecta-imagenes.tar`. En ambos casos, comparar los IDs y la plataforma con el manifiesto de la publicación. Una etiqueta coincidente puede apuntar a una imagen distinta.
+
+El servicio de datos usa `ganadoconecta/postgres-noble` y el volumen `postgres_noble`, distinto del volumen histórico `postgres`. Antes de iniciar comprueba Noble, la corrección de libxml2, PostgreSQL 17 y el marcador de inicialización del volumen. Para actualizar, generar una etiqueta nueva, respaldar y ensayar la restauración en otro proyecto antes de cambiar la etiqueta de datos. Trixie queda reservado para recuperación aislada.
 
 ```sh
 dc config --images | sort -u | while IFS= read -r image; do

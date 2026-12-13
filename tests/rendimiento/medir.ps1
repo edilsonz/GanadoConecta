@@ -1,13 +1,23 @@
 ﻿param(
     [Parameter(Mandatory)][string]$K6,
-    [Parameter(Mandatory)][ValidateSet('smoke','calentar','cien','quinientos','progresiva')][string]$Modo,
+    [Parameter(Mandatory)][ValidateSet('smoke','uno','diez','veinticinco','calentar','cien','quinientos','progresiva')][string]$Modo,
     [Parameter(Mandatory)][ValidatePattern('^[a-z0-9-]+$')][string]$Nombre,
-    [switch]$Diagnostico
+    [switch]$Diagnostico,
+    [switch]$Etapa7,
+    [switch]$Lecturas
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '../..')
 $gcCarpeta = '.cache/rendimiento-sprint2'
-$env:GC_RENDIMIENTO_PASSWORD = [IO.File]::ReadAllText((Resolve-Path "$gcCarpeta/postgres.txt").Path)
+$gcProyecto = 'ganadoconecta-rendimiento'
+$gcUsuario = 'rendimiento'
+$gcBase = 'ganadoconecta_rendimiento_v4'
+if ($Etapa7) {
+    $gcProyecto = 'ganadoconecta-etapa7-local'
+    $gcUsuario = 'etapa7'
+    $gcBase = 'ganadoconecta_etapa7'
+}
+$env:GC_ETAPA7_LECTURAS = $Lecturas.IsPresent.ToString().ToLowerInvariant()
 $env:K6_NO_USAGE_REPORT = 'true'
 Remove-Item Env:SSLKEYLOGFILE -ErrorAction SilentlyContinue
 $env:MODO = $Modo
@@ -58,10 +68,10 @@ try {
             $gcJavaCpu = 100 * ($gcJava.CPU - $gcCpuApi) / $gcSegundos
             $gcK6Cpu = 100 * ($gcCarga.CPU - $gcCpuK6) / $gcSegundos
             $gcSql = "SELECT count(*)||','||count(*) FILTER (WHERE state='active')||','||count(*) FILTER (WHERE wait_event_type='Lock')||','||count(*) FILTER (WHERE state='active' AND wait_event_type='IO') FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()"
-            $gcDatos = docker compose -f tests/rendimiento/compose.yaml exec -T postgres psql -qAt -U rendimiento -d ganadoconecta_rendimiento_v4 -c $gcSql
+            $gcDatos = docker exec "$gcProyecto-postgres-1" psql -qAt -U $gcUsuario -d $gcBase -c $gcSql
             if ($LASTEXITCODE -ne 0) { throw 'No se pudo muestrear PostgreSQL.' }
-            $gcContenedores = docker stats --no-stream --format '{{.CPUPerc}} / {{.MemUsage}}' ganadoconecta-rendimiento-postgres-1
-            $gcRedis = docker ps --filter 'name=^ganadoconecta-rendimiento-redis-1$' --format '{{.Names}}'
+            $gcContenedores = docker stats --no-stream --format '{{.CPUPerc}} / {{.MemUsage}}' "$gcProyecto-postgres-1"
+            $gcRedis = docker ps --filter ('name=^{0}-redis-1$' -f $gcProyecto) --format '{{.Names}}'
             $gcRedisUso = if ($gcRedis) { docker stats --no-stream --format '{{.CPUPerc}} / {{.MemUsage}}' $gcRedis }
             $gcVu = try {
                 (Invoke-RestMethod -Method Get -Uri $gcControl -TimeoutSec 2).data.attributes.vus

@@ -10,4 +10,7 @@ CREATE ROLE ganadoconecta_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLIC
 ALTER DATABASE ganadoconecta OWNER TO ganadoconecta_app;
 REVOKE CONNECT ON DATABASE ganadoconecta FROM PUBLIC;
 SQL
+    if grep -qx 'VERSION_CODENAME=noble' /etc/os-release; then
+        printf '%s\n' noble17 > "$PGDATA/.ganadoconecta-noble17"
+    fi
 )

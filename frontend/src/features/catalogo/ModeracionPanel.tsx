@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CampoContrasena } from '../../shared/ui/CampoContrasena'
 import { mensajeReautenticacion } from '../../shared/api/mensajeReautenticacion'
 import { ErrorSolicitudPrivada, solicitudPrivada } from '../../shared/api/solicitudPrivada'
+import './catalogo.css'
 
 type Reporte = { revisadoPor?: string; revisadoEn?: string; id: string; titulo: string; motivo: string; estado: string; estadoAnuncio: string }
 const ruta = '/api/v1/moderacion/reportes'

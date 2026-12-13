@@ -7,6 +7,7 @@ import { FiltrosCatalogo } from './FiltrosCatalogo'
 import { CuerpoAnuncio, TarjetaAnuncio } from './PresentacionAnuncio'
 import { ComparadorCatalogo } from './ComparadorCatalogo'
 import { ReportarAnuncio } from './ReportarAnuncio'
+import './catalogo.css'
 
 type Resultado = { clave: string; pagina?: Pagina; detalle?: Detalle; comparados?: (AnuncioPublico | null)[];
   error?: 'ausente' | 'consulta' }

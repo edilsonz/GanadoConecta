@@ -88,12 +88,12 @@ findmnt -T /var/lib/docker
 findmnt -T /srv
 ```
 
-Crear o editar `/srv/ganadoconecta/produccion.env` con los valores de [`.env.example`](.env.example). Usar el origen exacto `https://ganadoconecta.example` reemplazando el nombre por el del certificado, `HTTPS_PORT=443`, `PUBLIC_BIND=127.0.0.1`, etiquetas `RELEASE_TAG` y `DATA_TAG` aprobadas, y `IA_ACTIVA=false`. Instalar la cadena TLS confiable y la clave privada con los nombres y permisos definidos en la guía general. Obtener el certificado por un proceso autorizado. Usar DNS-01 si se debe mantener cerrado TCP 80.
+Crear o editar `/srv/ganadoconecta/produccion.env` según [`.env.example`](.env.example). Usar el origen HTTPS exacto del certificado, `HTTPS_PORT=443`, `PUBLIC_BIND=127.0.0.1`, etiquetas `RELEASE_TAG`, `DATA_TAG` y `POSTGRES_NOBLE_TAG` aprobadas, e `IA_ACTIVA=false`. Para datos del piloto, ensayar la migración lógica en otro proyecto. Instalar la cadena TLS confiable y su clave privada como indica la guía general. Usar DNS-01 si debe mantenerse cerrado TCP 80.
 
 ```sh
 cd /opt/GanadoConecta
 dc() { docker compose --env-file /srv/ganadoconecta/produccion.env -f infra/produccion/compose.yaml -p ganadoconecta "$@"; }
-unset COMPOSE_FILE COMPOSE_PROFILES DOCKER_DEFAULT_PLATFORM RELEASE_TAG DATA_TAG IA_ACTIVA
+unset COMPOSE_FILE COMPOSE_PROFILES DOCKER_DEFAULT_PLATFORM RELEASE_TAG DATA_TAG POSTGRES_NOBLE_TAG IA_ACTIVA
 dc config --quiet
 dc config --images
 ```

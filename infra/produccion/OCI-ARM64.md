@@ -20,14 +20,14 @@ docker compose version
 
 ## Construir y validar el perfil en ARM64
 
-Desde la raíz de la revisión aprobada, copiar `.env.example` como se indica en la guía Linux si es una instalación nueva. En `/srv/ganadoconecta/produccion.env` usar el origen HTTPS exacto, `HTTPS_PORT=443`, etiquetas propias para `RELEASE_TAG` y `DATA_TAG` como `oci-arm64-001`, y `IA_ACTIVA=false`. Empezar con `PUBLIC_BIND=127.0.0.1` para comprobar la instalación. Tras la autorización de salida, usar `PUBLIC_BIND=0.0.0.0` y habilitar el ingreso HTTPS en OCI y en el firewall efectivo del host.
+Desde la revisión aprobada, preparar el entorno como indica la guía Linux. Definir el origen HTTPS exacto, `HTTPS_PORT=443`, `RELEASE_TAG`, `DATA_TAG` y `POSTGRES_NOBLE_TAG` a partir de las imágenes ARM64 verificadas. Mantener `IA_ACTIVA=false` y `PUBLIC_BIND=127.0.0.1` en la preparación. Para instalaciones con datos previos, [restaurar la copia lógica en volúmenes nuevos](RESPALDO-Y-RECUPERACION.md#migración-lógica-desde-trixie-a-noble). La apertura exige autorización separada.
 
 ```sh
 dc() {
   docker compose --env-file /srv/ganadoconecta/produccion.env -p ganadoconecta \
     -f infra/produccion/compose.yaml -f infra/produccion/compose.oci-arm64.yaml "$@"
 }
-unset RELEASE_TAG DATA_TAG IA_ACTIVA COMPOSE_PROFILES DOCKER_DEFAULT_PLATFORM
+unset RELEASE_TAG DATA_TAG POSTGRES_NOBLE_TAG IA_ACTIVA COMPOSE_PROFILES DOCKER_DEFAULT_PLATFORM
 dc config --quiet
 dc build frontend backend postgres redis
 dc config --images | sort -u | while IFS= read -r imagen; do
@@ -58,7 +58,7 @@ export COMPOSE_FILE=infra/produccion/compose.yaml:infra/produccion/compose.oci-a
 sh infra/produccion/operar.sh /srv/ganadoconecta/produccion.env ganadoconecta guardar copia-AAAAMMDD-HHMM
 ```
 
-Aplicar el mismo `COMPOSE_FILE` para los comandos de recuperación y rollback. Usar etiquetas que correspondan a imágenes ARM64 probadas. Al revertir la aplicación, conservar `DATA_TAG`. [Guía de recuperación](RESPALDO-Y-RECUPERACION.md)
+Aplicar el mismo `COMPOSE_FILE` para los comandos de recuperación y rollback. Al revertir la aplicación, conservar `DATA_TAG` y `POSTGRES_NOBLE_TAG`. GitHub Actions construye en ARM64 nativo, comprueba versión de libxml2, redes, SCRAM, HTTPS y Flyway, y restaura una copia representativa en otro proyecto. El artefacto OCI identifica configuraciones, manifiestos exportados, SBOM y escaneos de la revisión del PR. La aprobación se basa en esa ejecución. [Guía de recuperación](RESPALDO-Y-RECUPERACION.md)
 
 ## Verificación reproducible
 
