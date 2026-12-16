@@ -217,7 +217,7 @@ export function AccesoOfflineSeguro() {
     <section className="offline-safe" aria-labelledby="offline-safe-title">
       <p className="eyebrow"><span className="small-rule" /> MODO SEGURO SIN CONEXIÓN</p>
       <h2 id="offline-safe-title">La aplicación está disponible.</h2>
-      <p>Puedes desbloquear las fichas básicas que preparaste con tu frase de acceso local.</p>
+      <p>Puedes desbloquear las fichas básicas que preparaste con tu código o frase de acceso local.</p>
       <p className="offline-safe-note">Las operaciones pendientes se conservan y podrás revisarlas al desbloquear el ámbito preparado.
         Para sincronizar, conéctate e inicia sesión con la cuenta autorizada.</p>
     </section>

@@ -32,6 +32,7 @@ export type ContextoSincronizacionAutomatica = {
   conectado: boolean
   hayPendientes: boolean
   puedeEscribir: boolean
+  colaBloqueada?: boolean
   sincronizacionManualEnCurso: boolean
 }
 
@@ -113,6 +114,11 @@ export class ControladorSincronizacionAutomatica {
     }
     this.contexto = contexto
     if (!this.activada || this.enCurso) return
+    if (contexto.colaBloqueada) {
+      this.cancelarReintento()
+      this.publicar({ tipo: 'ACTIVADA' })
+      return
+    }
     if (!contexto.conectado) {
       this.cancelarReintento()
       this.publicar({ tipo: 'ESPERANDO_RECONEXION' })
@@ -121,9 +127,10 @@ export class ControladorSincronizacionAutomatica {
     if (this.temporizador) return
     const recuperoConexion = anterior?.conectado === false && contexto.conectado
     const aparecieronPendientes = anterior?.hayPendientes === false && contexto.hayPendientes
+    const abrioCola = anterior?.colaBloqueada === true && !contexto.colaBloqueada
     const terminoManual = anterior?.sincronizacionManualEnCurso === true
       && !contexto.sincronizacionManualEnCurso
-    if (recuperoConexion || aparecieronPendientes || terminoManual) {
+    if (recuperoConexion || aparecieronPendientes || terminoManual || abrioCola) {
       this.intento = 0
       this.evaluar(true)
     }
@@ -140,7 +147,7 @@ export class ControladorSincronizacionAutomatica {
       this.publicar({ tipo: 'ESPERANDO_RECONEXION' })
       return
     }
-    if (!contexto.hayPendientes || contexto.sincronizacionManualEnCurso) {
+    if (contexto.colaBloqueada || !contexto.hayPendientes || contexto.sincronizacionManualEnCurso) {
       this.publicar({ tipo: 'ACTIVADA' })
       return
     }
@@ -150,7 +157,7 @@ export class ControladorSincronizacionAutomatica {
   private async ejecutarIntento() {
     const contexto = this.contexto
     if (!this.activada || !contexto || this.enCurso
-        || !contexto.conectado || !contexto.puedeEscribir
+        || !contexto.conectado || !contexto.puedeEscribir || contexto.colaBloqueada
         || contexto.sincronizacionManualEnCurso || !contexto.hayPendientes) return
     this.enCurso = true
     this.intento += 1

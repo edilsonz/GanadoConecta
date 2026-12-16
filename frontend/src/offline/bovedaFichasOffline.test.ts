@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest'
 import type { Animal } from '../features/ganado/animalesApi'
 import { FabricaIndexedDbFalsa } from '../test/indexedDbFalso'
-import { BovedaFichasOffline } from './bovedaFichasOffline'
+import { BovedaFichasOffline, generarCodigoOffline } from './bovedaFichasOffline'
+import { CustodiaColaOffline } from './custodiaColaOffline'
 import { AlmacenContextosOfflineIndexedDb } from './contextosOfflineDb'
 import { abrirBaseOffline, ALMACEN_FICHAS_PREPARADAS, ALMACEN_OPERACIONES } from './indexedDbOffline'
 
@@ -16,15 +17,15 @@ const inicio = '2026-12-12T12:00:00Z'
 const animal = { animalId, ganaderiaId, nombre: 'FICHA PRIVADA', sexo: 'HEMBRA', estado: 'ACTIVO',
   version: 1, observaciones: 'NOTA EXCLUIDA', fotoPrincipalId: 'FOTO EXCLUIDA' } as Animal
 
-async function entorno() {
+async function entorno(secreto = frase, rol: 'LECTOR' | 'PROPIETARIO' = 'LECTOR') {
   const fabrica = new FabricaIndexedDbFalsa()
   let hora = new Date(inicio)
   const ahora = () => hora
   const contextos = new AlmacenContextosOfflineIndexedDb({ indexedDB: fabrica.factory, ahora })
-  const contexto = await contextos.guardarValidacion({ usuarioId, ganaderiaId, rol: 'LECTOR', estado: 'ACTIVA', validadoEn: inicio })
+  const contexto = await contextos.guardarValidacion({ usuarioId, ganaderiaId, rol, estado: 'ACTIVA', validadoEn: inicio })
   const reabrir = () => new BovedaFichasOffline(fabrica.factory, undefined, ahora)
   const boveda = reabrir()
-  await boveda.preparar(contexto, 'Finca privada', inicio, [animal], frase)
+  await boveda.preparar(contexto, 'Finca privada', inicio, [animal], secreto)
   async function leer(almacen: string, key: string): Promise<Record<string, unknown>> {
     const db = await abrirBaseOffline(fabrica.factory)
     try {
@@ -49,6 +50,22 @@ async function entorno() {
   return { contextos, contexto, reabrir, boveda, escribir, leer, fabrica,
     reloj: (iso: string) => { hora = new Date(iso) } }
 }
+
+it('prepara con un código generado y reutiliza el desbloqueo del ámbito hasta bloquearlo', async () => {
+  const codigo = generarCodigoOffline()
+  expect(codigo).toMatch(/^[a-f0-9]{8}(?:-[a-f0-9]{8}){4}$/)
+  const { boveda, contexto, fabrica, reabrir, leer } = await entorno(codigo, 'PROPIETARIO')
+  await expect(boveda.cambiarFrase(clave, codigo, '00000000-00000000-00000000-00000000-00000000'))
+    .rejects.toMatchObject({ codigo: 'FRASE_DEBIL' })
+  await expect(boveda.abrirEnEstaPestana(clave)).resolves.toMatchObject({ puedeEscribir: true })
+  await boveda.preparar(contexto, 'Finca privada', inicio, [{ ...animal, nombre: 'Actualizada' }])
+  expect(JSON.stringify(await leer(ALMACEN_FICHAS_PREPARADAS, clave))).not.toContain(codigo)
+  new CustodiaColaOffline(fabrica.factory).bloquear({ usuarioId, ganaderiaId })
+  await expect(boveda.abrirEnEstaPestana(clave)).resolves.toBeUndefined()
+  await expect(reabrir().desbloquear(clave, codigo)).resolves.toMatchObject({
+    puedeEscribir: true, copia: { fichas: [expect.objectContaining({ nombre: 'Actualizada' })] },
+  })
+})
 
 it('reabre la copia cifrada sin exponer nombres, frases ni claves en IndexedDB', async () => {
   const { leer, reabrir } = await entorno()

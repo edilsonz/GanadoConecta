@@ -212,9 +212,10 @@ export async function listarAnimales(
   accessToken: string,
   cursor?: string,
   filtros?: FiltrosAnimales,
+  limite = 20,
 ): Promise<PaginaAnimales> {
   try {
-    const consulta = new URLSearchParams({ limit: '20' })
+    const consulta = new URLSearchParams({ limit: String(limite) })
     if (cursor) consulta.set('cursor', cursor)
     for (const [clave, valor] of Object.entries(filtros ?? {})) if (valor) consulta.set(clave, valor)
     const response = await fetch(

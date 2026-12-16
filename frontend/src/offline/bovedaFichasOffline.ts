@@ -4,11 +4,12 @@ import type { CopiaPreparada } from './fichasPreparadas'
 import { abrirBaseOffline, ALMACEN_CONTEXTOS, ALMACEN_FICHAS_PREPARADAS } from './indexedDbOffline'
 
 import { cifrarJson, derivarClaveOffline, descifrarJson } from './cifradoOffline'
-import { ALMACENES_COLA, CustodiaColaOffline, ErrorCustodiaCola, type CambioCustodia } from './custodiaColaOffline'
+import { ALMACENES_COLA, CustodiaColaOffline, ErrorCustodiaCola, observarBloqueoCustodia, type CambioCustodia } from './custodiaColaOffline'
 import { ALMACEN_LLAVES_COLA } from './indexedDbOffline'
 const DURACION_MAXIMA = HORAS_MAXIMAS_AUTORIZACION_OFFLINE * 3_600_000
 const codificador = new TextEncoder()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const formatoCodigo = /^[0-9a-f]{8}(?:-[0-9a-f]{8}){4}$/
 
 type Cabecera = {
   clave: string
@@ -27,7 +28,7 @@ export type AccesoFichas = { perfil: PerfilFichas; nombreGanaderia: string; copi
 type Contenido = Omit<AccesoFichas, 'perfil'>
 
 export class ErrorBovedaFichas extends Error {
-  constructor(readonly codigo: 'FRASE_DEBIL' | 'NO_DISPONIBLE' | 'AUTORIZACION' | 'ESPERA' | 'FRASE_O_COPIA' | 'CAMBIO_CONCURRENTE') {
+  constructor(readonly codigo: 'FRASE_DEBIL' | 'NO_DISPONIBLE' | 'AUTORIZACION' | 'ESPERA' | 'FRASE_O_COPIA' | 'CAMBIO_CONCURRENTE' | 'BLOQUEADA') {
     super(codigo)
   }
 }
@@ -35,6 +36,12 @@ export class ErrorBovedaFichas extends Error {
 export function fraseOfflineValida(frase: string): boolean {
   const caracteres = [...frase].length
   return caracteres >= 24 && caracteres <= 256 && frase.trim().split(/\s+/u).length >= 5
+}
+
+export function generarCodigoOffline(): string {
+  return Array.from({ length: 5 }, () =>
+    Array.from(crypto.getRandomValues(new Uint8Array(4)), byte => byte.toString(16).padStart(2, '0')).join(''),
+  ).join('-')
 }
 
 export function tituloFichaPreparada(ficha: CopiaPreparada['fichas'][number]): string {
@@ -68,10 +75,7 @@ async function abrir(sobre: Sobre, clave: CryptoKey): Promise<Contenido> {
   }
 }
 
-async function sellar(cabecera: Cabecera, frase: string, datos: Contenido): Promise<Sobre> {
-  if (!fraseOfflineValida(frase)) throw new ErrorBovedaFichas('FRASE_DEBIL')
-  const sal = crypto.getRandomValues(new Uint8Array(16))
-  const clave = await derivarClaveOffline(frase, sal)
+async function sellar(cabecera: Cabecera, sal: Sobre['sal'], clave: CryptoKey, datos: Contenido): Promise<Sobre> {
   const texto = JSON.stringify(datos)
   const sobre = { ...cabecera, sal, ...await cifrarJson(clave, datos, datosAutenticados(cabecera)) }
   if (JSON.stringify(await abrir(sobre, clave)) !== texto) throw new ErrorBovedaFichas('FRASE_O_COPIA')
@@ -82,11 +86,18 @@ export class BovedaFichasOffline {
   private readonly contextos: AlmacenContextosOfflineIndexedDb
   private readonly custodia: CustodiaColaOffline
   private readonly intentos = new Map<string, { cantidad: number; hasta: number }>()
+  private readonly abiertas = new Map<string, { perfil: PerfilFichas; clave: CryptoKey }>()
 
   constructor(private readonly factory = globalThis.indexedDB, private readonly nombre?: string,
     private readonly ahora = () => new Date(), private readonly monotono = () => performance.now()) {
     this.contextos = new AlmacenContextosOfflineIndexedDb({ indexedDB: factory, nombreBase: nombre, ahora })
     this.custodia = new CustodiaColaOffline(factory, nombre, () => ahora().getTime())
+    observarBloqueoCustodia((ambito, usuarioId) => {
+      for (const [id, abierta] of this.abiertas) {
+        if (ambito ? abierta.perfil.usuarioId === ambito.usuarioId && abierta.perfil.ganaderiaId === ambito.ganaderiaId
+          : !usuarioId || abierta.perfil.usuarioId === usuarioId) this.abiertas.delete(id)
+      }
+    })
   }
 
   async perfiles(): Promise<PerfilFichas[]> {
@@ -94,7 +105,7 @@ export class BovedaFichasOffline {
   }
 
   async preparar(contexto: ContextoOffline, nombreGanaderia: string, fecha: string,
-    animales: Animal[], frase: string): Promise<AccesoFichas> {
+    animales: Animal[], frase?: string): Promise<AccesoFichas> {
     if (animales.length < 1 || animales.length > 30
       || animales.some(animal => animal.ganaderiaId !== contexto.ganaderiaId)) {
       throw new ErrorBovedaFichas('AUTORIZACION')
@@ -112,18 +123,31 @@ export class BovedaFichasOffline {
       usuarioId: contexto.usuarioId, ganaderiaId: contexto.ganaderiaId,
       creadaEn: contexto.observadoEnCliente, venceEn: contexto.autorizadoHastaCliente,
     }
-    const anterior = (await this.leer()).find(s => (s as { clave?: string })?.clave === cabecera.clave)
-    const nuevo = await sellar(cabecera, frase, contenido)
+    const guardado = (await this.leer()).find(s => (s as { clave?: string })?.clave === cabecera.clave)
+    const anterior = esSobre(guardado) ? guardado : undefined
+    if (guardado && !anterior) throw new ErrorBovedaFichas('NO_DISPONIBLE')
+    if (!anterior && frase !== undefined && !formatoCodigo.test(frase) && !fraseOfflineValida(frase)) {
+      throw new ErrorBovedaFichas('FRASE_DEBIL')
+    }
+    const local = this.abiertas.get(cabecera.clave)
+    const sal = anterior?.sal ?? crypto.getRandomValues(new Uint8Array(16))
+    const llave = frase !== undefined ? await derivarClaveOffline(frase, sal)
+      : anterior && local?.perfil.revision === anterior.revision ? local.clave : undefined
+    if (!llave) throw new ErrorBovedaFichas('BLOQUEADA')
+    if (anterior) await abrir(anterior, llave)
+    const nuevo = await sellar(cabecera, sal, llave, contenido)
     const cambio = await this.custodia.preparar(contexto, frase)
-    await this.guardar(nuevo, esSobre(anterior) ? anterior.revision : null, contexto.validadoEnServidor, cambio)
+    await this.guardar(nuevo, anterior?.revision ?? null, contexto.validadoEnServidor, cambio)
+    this.abiertas.set(nuevo.clave, { perfil: perfil(nuevo), clave: llave })
     if (cambio) this.custodia.activar(cambio)
-    return { perfil: perfil(nuevo), ...contenido }
+    return { perfil: perfil(nuevo), ...contenido, puedeEscribir: Boolean(cambio) }
   }
 
   async desbloquear(clave: string, frase: string): Promise<AccesoFichas> {
     this.comprobarIntentos(clave)
     const sobre = await this.obtenerVigente(clave)
-    const contenido = await abrir(sobre, await derivarClaveOffline(frase, sobre.sal))
+    const llave = await derivarClaveOffline(frase, sobre.sal)
+    const contenido = await abrir(sobre, llave)
     const vigente = await this.obtenerVigente(clave)
     if (vigente.revision !== sobre.revision) throw new ErrorBovedaFichas('CAMBIO_CONCURRENTE')
     const contexto = await this.contextos.obtener(sobre.usuarioId, sobre.ganaderiaId)
@@ -136,7 +160,26 @@ export class BovedaFichasOffline {
       }
     }
     this.intentos.delete(clave)
+    this.abiertas.set(clave, { perfil: perfil(sobre), clave: llave })
     return { perfil: perfil(sobre), ...contenido, puedeEscribir: Boolean(contexto && contexto.rol !== 'LECTOR') }
+  }
+
+  async abrirEnEstaPestana(clave: string): Promise<AccesoFichas | undefined> {
+    const memoria = this.abiertas.get(clave)
+    if (!memoria) return
+    try {
+      const sobre = await this.obtenerVigente(clave)
+      if (sobre.revision === memoria.perfil.revision) {
+        const contenido = await abrir(sobre, memoria.clave)
+        const material = await this.custodia.material(sobre)
+        if (this.abiertas.get(clave) === memoria) {
+          return { perfil: perfil(sobre), ...contenido, puedeEscribir: Boolean(material) }
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof ErrorBovedaFichas && error.codigo === 'AUTORIZACION')) throw error
+    }
+    if (this.abiertas.get(clave) === memoria) this.abiertas.delete(clave)
   }
 
   async vigente(acceso: PerfilFichas): Promise<boolean> {
@@ -153,12 +196,15 @@ export class BovedaFichasOffline {
     this.comprobarIntentos(clave)
     const sobre = await this.obtenerVigente(clave)
     const datos = await abrir(sobre, await derivarClaveOffline(anterior, sobre.sal))
-    const nuevo = await sellar({ ...perfil(sobre), version: 1, revision: crypto.randomUUID() }, nueva, datos)
+    const sal = crypto.getRandomValues(new Uint8Array(16))
+    const llave = await derivarClaveOffline(nueva, sal)
+    const nuevo = await sellar({ ...perfil(sobre), version: 1, revision: crypto.randomUUID() }, sal, llave, datos)
     const contexto = await this.contextos.obtener(sobre.usuarioId, sobre.ganaderiaId)
     if (!contexto) throw new ErrorBovedaFichas('AUTORIZACION')
     const cambio = await this.custodia.preparar({ ...contexto, observadoEnCliente: sobre.creadaEn,
       autorizadoHastaCliente: sobre.venceEn }, anterior, nueva)
     await this.guardar(nuevo, sobre.revision, contexto.validadoEnServidor, cambio)
+    this.abiertas.set(clave, { perfil: perfil(nuevo), clave: llave })
     if (cambio) this.custodia.activar(cambio)
     this.intentos.delete(clave)
   }

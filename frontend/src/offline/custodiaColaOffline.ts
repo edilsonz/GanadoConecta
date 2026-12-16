@@ -33,7 +33,7 @@ type Perfil = AmbitoCola & CifradoOffline & {
   creadoEn: string
   venceEn: string
 }
-export type MaterialCola = { perfil: Perfil; clave: CryptoKey }
+export type MaterialCola = { perfil: Perfil; clave: CryptoKey; proteccion: CryptoKey }
 type Material = MaterialCola
 export type AlmacenCola = typeof ALMACEN_OPERACIONES | typeof ALMACEN_EVENTOS_SANITARIOS
 export const ALMACENES_COLA = [ALMACEN_OPERACIONES, ALMACEN_EVENTOS_SANITARIOS] as const
@@ -51,6 +51,12 @@ const materialesActivos = new WeakSet<MaterialCola>()
 export function observarCustodia(cambio: () => void) {
   cambiosCustodia.addEventListener('cambio', cambio)
   return () => cambiosCustodia.removeEventListener('cambio', cambio)
+}
+export function observarBloqueoCustodia(bloqueo: (ambito?: AmbitoCola, usuarioId?: string) => void) {
+  cambiosCustodia.addEventListener('bloqueo', evento => {
+    const { ambito, usuarioId } = (evento as CustomEvent<{ ambito?: AmbitoCola; usuarioId?: string }>).detail
+    bloqueo(ambito, usuarioId)
+  })
 }
 
 const memorias = new WeakMap<IDBFactory, Map<string, Map<string, Material>>>()
@@ -113,6 +119,7 @@ export class CustodiaColaOffline {
         memoria.delete(id)
       }
     }
+    cambiosCustodia.dispatchEvent(new CustomEvent('bloqueo', { detail: { ambito, usuarioId } }))
     if (memoria.size !== antes) cambiosCustodia.dispatchEvent(new Event('cambio'))
   }
 
@@ -136,7 +143,7 @@ export class CustodiaColaOffline {
     } finally { db.close() }
   }
 
-  async preparar(contexto: ContextoOffline, frase: string, nuevaFrase?: string): Promise<CambioCustodia | undefined> {
+  async preparar(contexto: ContextoOffline, frase?: string, nuevaFrase?: string): Promise<CambioCustodia | undefined> {
     if (contexto.rol === 'LECTOR') {
       if (await this.hayLlave(contexto)) throw new ErrorCustodiaCola('BLOQUEADA')
       return undefined
@@ -155,18 +162,27 @@ export class CustodiaColaOffline {
       anterior = guardado
       pendientes = leidos
     } finally { db.close() }
-    const materialCrudo = anterior ? await this.abrirLlave(anterior, frase) : crypto.getRandomValues(new Uint8Array(32)).buffer
+    const guardada = this.memoria().get(clave)
+    const proteccionAnterior = anterior && (frase !== undefined
+      ? await derivarClaveOffline(frase, anterior.sal)
+      : guardada?.perfil.revision === anterior.revision ? guardada.proteccion : undefined)
+    if ((anterior && !proteccionAnterior) || (!anterior && frase === undefined)) {
+      throw new ErrorCustodiaCola('BLOQUEADA')
+    }
+    const materialCrudo = anterior && proteccionAnterior
+      ? await this.abrirLlave(anterior, proteccionAnterior) : crypto.getRandomValues(new Uint8Array(32)).buffer
     try {
       const material = await crypto.subtle.importKey('raw', materialCrudo, 'AES-GCM', false, ['encrypt', 'decrypt'])
       const nuevo = {
         clave, usuarioId: contexto.usuarioId, ganaderiaId: contexto.ganaderiaId, version: 1 as const,
         revision: crypto.randomUUID(), creadoEn: contexto.observadoEnCliente, venceEn: contexto.autorizadoHastaCliente,
-        sal: crypto.getRandomValues(new Uint8Array(16)),
+        sal: anterior && nuevaFrase === undefined ? anterior.sal : crypto.getRandomValues(new Uint8Array(16)),
       }
       if (anterior && (anterior.usuarioId !== nuevo.usuarioId || anterior.ganaderiaId !== nuevo.ganaderiaId)) {
         throw new ErrorCustodiaCola('INTEGRA')
       }
-      const derivada = await derivarClaveOffline(nuevaFrase ?? frase, nuevo.sal)
+      const derivada = nuevaFrase === undefined && proteccionAnterior
+        ? proteccionAnterior : await derivarClaveOffline(nuevaFrase ?? frase!, nuevo.sal)
       const sobre = await cifrarBytes(derivada, materialCrudo, asociadosPerfil(nuevo))
       const migraciones = await Promise.all(ALMACENES_COLA.map(async (almacen, i) => {
         const previas = pendientes[i].filter(registro => registro.formatoProtegido !== 1
@@ -186,7 +202,7 @@ export class CustodiaColaOffline {
         }))
         return { almacen, previas, protegidas }
       }))
-      return { material: { perfil: { ...nuevo, ...sobre }, clave: material },
+      return { material: { perfil: { ...nuevo, ...sobre }, clave: material, proteccion: derivada },
         revisionAnterior: anterior?.revision, migraciones }
     } finally { new Uint8Array(materialCrudo).fill(0) }
   }
@@ -200,10 +216,11 @@ export class CustodiaColaOffline {
     } finally { db.close() }
     if (!perfil) return false
     if (claveAmbito(perfil) !== clave || !perfilVigente(perfil, this.reloj())) throw new ErrorCustodiaCola('BLOQUEADA')
-    const bytes = await this.abrirLlave(perfil, frase)
+    const proteccion = await derivarClaveOffline(frase, perfil.sal)
+    const bytes = await this.abrirLlave(perfil, proteccion)
     try {
       const material = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt'])
-      this.guardarEnMemoria({ perfil, clave: material })
+      this.guardarEnMemoria({ perfil, clave: material, proteccion })
       if (!await this.material(ambito)) throw new ErrorCustodiaCola('BLOQUEADA')
       return true
     } finally { new Uint8Array(bytes).fill(0) }
@@ -240,10 +257,10 @@ export class CustodiaColaOffline {
     } finally { db.close() }
   }
 
-  private async abrirLlave(perfil: Perfil, frase: string): Promise<ArrayBuffer> {
+  private async abrirLlave(perfil: Perfil, proteccion: CryptoKey): Promise<ArrayBuffer> {
     try {
       if (perfil.version !== 1 || perfil.sal.length !== 16 || perfil.iv.length !== 12) throw Error()
-      const bytes = await descifrarBytes(await derivarClaveOffline(frase, perfil.sal), perfil, asociadosPerfil(perfil))
+      const bytes = await descifrarBytes(proteccion, perfil, asociadosPerfil(perfil))
       if (bytes.byteLength !== 32) throw Error()
       return bytes
     } catch {

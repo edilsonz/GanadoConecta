@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { consultarAccesoGanaderia, ErrorGanaderia } from '../ganaderias/ganaderiasApi'
-import { listarAnimales, ErrorAnimal, type FiltrosAnimales, type PaginaAnimales } from './animalesApi'
+import { listarAnimales, ErrorAnimal, type PaginaAnimales } from './animalesApi'
 import { ServicioAutorizacionOffline } from '../../offline/autorizacionOffline'
-import { bovedaFichas, fraseOfflineValida, tituloFichaPreparada, type PerfilFichas } from '../../offline/bovedaFichasOffline'
-import { custodiaCola } from '../../offline/custodiaColaOffline'
+import { bovedaFichas, ErrorBovedaFichas, generarCodigoOffline, tituloFichaPreparada, type PerfilFichas } from '../../offline/bovedaFichasOffline'
+import { custodiaCola, ErrorCustodiaCola, observarCustodia } from '../../offline/custodiaColaOffline'
 import { useProteccionActualizacionPwa } from '../../pwa/pwaActividad'
 import { DesbloqueoOffline, errorCopiaOffline, fechaCopiaOffline } from './DesbloqueoOffline'
 
 const autorizacion = new ServicioAutorizacionOffline()
 type Props = { usuarioId: string; ganaderiaId: string; ganaderiaNombre: string; accessToken: string; sinConexion: boolean;
-  filtros?: FiltrosAnimales; onSesionInvalida: () => void; onAccesoPerdido: () => void }
+  puedeEscribir: boolean; onSesionInvalida: () => void; onAccesoPerdido: () => void }
 
 export function CentroPreparacionOffline(p: Props) {
   const [consiente, setConsiente] = useState(false)
@@ -18,6 +18,10 @@ export function CentroPreparacionOffline(p: Props) {
   const [seleccion, setSeleccion] = useState<string[]>([])
   const [frase, setFrase] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const [codigoGuardado, setCodigoGuardado] = useState(false)
+  const [reutilizar, setReutilizar] = useState(false)
+  const [colaAbierta, setColaAbierta] = useState(false)
   const [anterior, setAnterior] = useState('')
   const [cambiar, setCambiar] = useState(false)
   const [abrirCola, setAbrirCola] = useState(false)
@@ -29,7 +33,7 @@ export function CentroPreparacionOffline(p: Props) {
   const enCurso = useRef(false)
   const ambito = p.usuarioId + ':' + p.ganaderiaId
   useProteccionActualizacionPwa('preparar-fichas:' + ambito, 'FORMULARIO', !p.sinConexion
-    && Boolean(ocupado || frase || anterior || confirmacion || seleccion.length && pagina))
+    && Boolean(ocupado || frase || anterior || confirmacion || pagina))
 
   useEffect(() => {
     activo.current = true
@@ -38,10 +42,20 @@ export function CentroPreparacionOffline(p: Props) {
       if (vigente) setPerfil(datos.find(s => s.clave === ambito))
     }).catch(() => { if (vigente) setError('No se pudo consultar el almacenamiento local.') })
     void custodiaCola.estado(p).then(datos => { if (vigente) setCola(datos) }).catch(() => undefined)
-    return () => { activo.current = false; vigente = false; custodiaCola.bloquear(p) }
+    const revisarCola = () => {
+      void custodiaCola.material(p).then(material => {
+        if (vigente) setColaAbierta(Boolean(material))
+      }).catch(() => { if (vigente) setColaAbierta(false) })
+    }
+    revisarCola()
+    const dejar = observarCustodia(revisarCola)
+    return () => { activo.current = false; vigente = false; dejar() }
   }, [ambito])
 
   function informar(fallo: unknown) {
+    if ((fallo instanceof ErrorBovedaFichas || fallo instanceof ErrorCustodiaCola) && fallo.codigo === 'BLOQUEADA') {
+      setReutilizar(false)
+    }
     if ((fallo instanceof ErrorAnimal || fallo instanceof ErrorGanaderia) && fallo.tipo === 'sesion') {
       p.onSesionInvalida()
     } else if ((fallo instanceof ErrorAnimal && fallo.tipo === 'permiso')
@@ -73,11 +87,21 @@ export function CentroPreparacionOffline(p: Props) {
       return
     }
     await operar(async () => {
-      const datos = await listarAnimales(p.ganaderiaId, p.accessToken, undefined, p.filtros)
+      const [datos, perfiles, abierta] = await Promise.all([
+        listarAnimales(p.ganaderiaId, p.accessToken, undefined, undefined, 30),
+        bovedaFichas.perfiles(),
+        bovedaFichas.abrirEnEstaPestana(ambito),
+      ])
       if (!activo.current) return
-      setPagina(datos)
+      const existente = perfiles.find(item => item.clave === ambito)
+      setPerfil(existente)
+      setReutilizar(Boolean(abierta && (!p.puedeEscribir || abierta.puedeEscribir)))
+      setCodigo(!existente && datos.items.length ? generarCodigoOffline() : '')
+      setCodigoGuardado(false)
+      setConsiente(false)
       setSeleccion([])
-      if (!datos.items.length) setEstado('No se encontraron fichas con estos filtros.')
+      setPagina(datos.items.length ? datos : undefined)
+      if (!datos.items.length) setEstado('Esta ganadería aún no tiene fichas disponibles.')
     })
   }
 
@@ -90,10 +114,8 @@ export function CentroPreparacionOffline(p: Props) {
   async function preparar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!consiente || !pagina || !seleccion.length) return
-    if (!fraseOfflineValida(frase) || frase !== confirmacion) {
-      setError(frase !== confirmacion ? 'Las frases no coinciden.' : 'Usa entre 24 y 256 caracteres y al menos cinco palabras elegidas al azar.')
-      return
-    }
+    const clave = codigo || (reutilizar ? undefined : frase)
+    if (codigo ? !codigoGuardado : !reutilizar && !clave) return
     limpiarFrases()
     await operar(async () => {
       const acceso = await consultarAccesoGanaderia(p.ganaderiaId, p.accessToken)
@@ -102,12 +124,14 @@ export function CentroPreparacionOffline(p: Props) {
       const permiso = await autorizacion.registrarAccesoConfirmado(p.usuarioId, acceso)
       if (!activo.current || !permiso.contexto) return
       const resultado = await bovedaFichas.preparar(permiso.contexto, p.ganaderiaNombre, pagina.consultadoEn,
-        pagina.items.filter(a => seleccion.includes(a.animalId)), frase)
+        pagina.items.filter(a => seleccion.includes(a.animalId)), clave)
       if (!activo.current) { custodiaCola.bloquear(p); return }
       setPerfil(resultado.perfil)
       setCola(await custodiaCola.estado(p))
       setPagina(undefined)
       setConsiente(false)
+      setCodigo('')
+      setCodigoGuardado(false)
       setEstado(`Copia privada preparada. ${resultado.copia.fichas.length} fichas guardadas · ${Math.ceil(resultado.copia.bytes / 1024)} KiB de contenido.`)
     })
   }
@@ -141,9 +165,15 @@ export function CentroPreparacionOffline(p: Props) {
 
   if (p.sinConexion) return <DesbloqueoOffline ambito={ambito} />
 
+  const impedimento = !seleccion.length ? 'Selecciona al menos una ficha para continuar.'
+    : !consiente ? 'Confirma que estás usando un dispositivo de confianza.'
+    : codigo && !codigoGuardado ? 'Guarda el código y marca la confirmación para habilitar el guardado.'
+    : !codigo && !reutilizar && !frase ? 'Introduce tu código o frase para abrir la copia existente.'
+    : ''
+
   return <section id="preparar-copia-offline" className="offline-preparation gc-copia-offline" aria-label="Preparar consulta sin conexión">
     <h4>Preparar consulta sin conexión</h4>
-    <p>Selecciona hasta 30 fichas básicas de la primera página del listado. La copia se guarda cifrada en este perfil. Instalar la PWA es un paso independiente.</p>
+    <p>Selecciona hasta 30 fichas básicas de la ganadería. La copia se guarda cifrada en este perfil del navegador.</p>
     {perfil && <p>Última preparación: {fechaCopiaOffline.format(new Date(perfil.creadaEn))}
       {' · '}{Date.parse(perfil.venceEn) > Date.now()
         ? 'Acceso local hasta ' + fechaCopiaOffline.format(new Date(perfil.venceEn)) : 'Autorización vencida'}.</p>}
@@ -154,12 +184,17 @@ export function CentroPreparacionOffline(p: Props) {
       <button type="button" className="button button-outline" disabled={ocupado}
         onClick={() => void cargar()}>{ocupado ? 'Cargando fichas…' : perfil ? 'Volver a preparar fichas' : 'Seleccionar fichas'}</button>
       {perfil && Date.parse(perfil.venceEn) > Date.now() && <button type="button" className="button button-outline"
-        disabled={ocupado} onClick={() => { setCambiar(true); setError(''); setEstado('') }}>Cambiar frase local</button>}
-      {perfil && Date.parse(perfil.venceEn) > Date.now() && <button type="button" className="button button-outline"
+        disabled={ocupado} onClick={() => { setCambiar(true); setError(''); setEstado('') }}>Cambiar clave local</button>}
+      {perfil && !colaAbierta && p.puedeEscribir && Date.parse(perfil.venceEn) > Date.now() && <button type="button" className="button button-outline"
         disabled={ocupado} onClick={() => { setAbrirCola(true); setError(''); setEstado('') }}>Desbloquear cola privada</button>}
     </div>}
     {pagina && <form onSubmit={preparar}>
-      <fieldset disabled={ocupado}><legend>Fichas disponibles ({seleccion.length} seleccionadas)</legend>
+      <fieldset disabled={ocupado}><legend>Fichas disponibles ({pagina.items.length})</legend>
+        <p>{seleccion.length} seleccionadas{pagina.siguienteCursor ? ' · Se muestran las primeras 30 fichas' : ''}.</p>
+        <button type="button" className="button button-outline" onClick={() => setSeleccion(
+          seleccion.length === pagina.items.length ? [] : pagina.items.map(item => item.animalId))}>
+          {seleccion.length === pagina.items.length ? 'Quitar selección' : 'Seleccionar todas'}
+        </button>
         {pagina.items.slice(0, 30).map(item => <label className="gc-copia-opcion" key={item.animalId}>
           <input type="checkbox" checked={seleccion.includes(item.animalId)} onChange={e => setSeleccion(e.target.checked
             ? [...seleccion, item.animalId] : seleccion.filter(id => id !== item.animalId))} />
@@ -167,23 +202,29 @@ export function CentroPreparacionOffline(p: Props) {
       </fieldset>
       <label className="gc-copia-opcion"><input type="checkbox" checked={consiente} onChange={e => setConsiente(e.target.checked)}/>
         Este es un dispositivo de confianza y autorizo guardar las fichas seleccionadas.</label>
-      {perfil && <p>La selección sustituirá la copia anterior. Si olvidaste la frase, el servidor no puede leer esa copia. Tus operaciones pendientes se conservan.</p>}
-      <label className="form-field">Frase de acceso local
-        <input type="password" autoComplete="off" aria-describedby="gc-ayuda-frase-offline" value={frase}
-          maxLength={512} onChange={e => setFrase(e.target.value)} required disabled={ocupado} /></label>
-      <p id="gc-ayuda-frase-offline">Usa al menos cinco palabras elegidas al azar y 24 caracteres. No reutilices la contraseña de tu cuenta.</p>
-      <label className="form-field">Confirmar frase de acceso local
-        <input type="password" autoComplete="off" value={confirmacion} maxLength={512}
-          onChange={e => setConfirmacion(e.target.value)} required disabled={ocupado} /></label>
+      {perfil && <p>La selección actualiza la copia. Tus operaciones pendientes se conservan.</p>}
+      {codigo && <>
+        <p>Guarda este código en un lugar seguro. Lo necesitarás al volver a abrir el navegador sin conexión.</p>
+        <p><code aria-label="Código de acceso local generado">{codigo}</code></p>
+        <label className="gc-copia-opcion"><input type="checkbox" checked={codigoGuardado} disabled={ocupado}
+          onChange={e => setCodigoGuardado(e.target.checked)} /> Ya guardé el código local.</label>
+      </>}
+      {!codigo && !reutilizar && <label className="form-field">Código o frase de acceso local
+        <input type="password" autoComplete="off" value={frase} maxLength={512}
+          onChange={e => setFrase(e.target.value)} required disabled={ocupado} /></label>}
+      {reutilizar && <p>La copia está desbloqueada en esta pestaña.</p>}
+      {impedimento && <p id="requisitos-copia-offline">{impedimento}</p>}
       <div className="gc-copia-acciones">
-        <button type="submit" className="button button-primary" disabled={!consiente || !seleccion.length || ocupado}>
+        <button type="submit" className="button button-primary"
+          aria-describedby={impedimento ? 'requisitos-copia-offline' : undefined}
+          disabled={Boolean(impedimento) || ocupado}>
           {ocupado ? 'Cifrando…' : 'Guardar fichas sin conexión'}</button>
         <button type="button" className="button button-outline" disabled={ocupado}
-          onClick={() => { setPagina(undefined); setConsiente(false); limpiarFrases(); setError('') }}>Cancelar</button>
+          onClick={() => { setPagina(undefined); setConsiente(false); setCodigo(''); setCodigoGuardado(false); limpiarFrases(); setError('') }}>Cancelar</button>
       </div>
     </form>}
     {abrirCola && <form onSubmit={desbloquearCola}>
-      <label className="form-field">Frase para la cola privada<input type="password" autoComplete="off" value={frase}
+      <label className="form-field">Código o frase para la cola privada<input type="password" autoComplete="off" value={frase}
         maxLength={512} onChange={e => setFrase(e.target.value)} required disabled={ocupado}/></label>
       <div className="gc-copia-acciones">
         <button type="submit" className="button button-primary" disabled={ocupado || !frase}>Abrir cola privada</button>
@@ -192,7 +233,7 @@ export function CentroPreparacionOffline(p: Props) {
       </div>
     </form>}
     {cambiar && <form onSubmit={cambiarFrase}>
-      <label className="form-field">Frase anterior<input type="password" autoComplete="off" value={anterior}
+      <label className="form-field">Código o frase anterior<input type="password" autoComplete="off" value={anterior}
         maxLength={512} onChange={e => setAnterior(e.target.value)} required disabled={ocupado}/></label>
       <label className="form-field">Nueva frase local<input type="password" autoComplete="off" value={frase}
         maxLength={512} onChange={e => setFrase(e.target.value)} required disabled={ocupado}/></label>
