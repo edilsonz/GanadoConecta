@@ -289,7 +289,7 @@ describe('Panel de animales', () => {
 
     fireEvent.click(boton)
 
-    expect(await screen.findByText(/selecciona las fichas y configura o introduce la frase local/)).toBeVisible()
+    expect(await screen.findByText(/selecciona las fichas que necesitas/)).toBeVisible()
     expect(prepararAccesoOfflineConfirmado).not.toHaveBeenCalled()
     expect(screen.queryByText('Trabajo sin conexión preparado')).not.toBeInTheDocument()
   })
@@ -770,7 +770,8 @@ describe('Panel de animales', () => {
         estado: 'SINCRONIZADA', confirmadaRemotamente: true,
       }],
     })
-    render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={vi.fn()} />)
+    const onSesionInvalida = vi.fn()
+    const vista = render(<AnimalesPanel ganaderia={ganaderia} sesion={sesion} onSesionInvalida={onSesionInvalida} />)
 
     const opcion = await screen.findByRole('checkbox', {
       name: 'Sincronización automática al recuperar conexión',
@@ -781,9 +782,14 @@ describe('Panel de animales', () => {
 
     fireEvent.click(opcion)
     await waitFor(() => expect(sincronizarPendientesManualmente).toHaveBeenCalledOnce())
+    vista.rerender(<AnimalesPanel ganaderia={ganaderia} sesion={{ ...sesion, accessToken: 'renovado' }}
+      onSesionInvalida={onSesionInvalida} />)
+    await waitFor(() => expect(consultarAccesoGanaderia).toHaveBeenCalledWith(ganaderia.id, 'renovado'))
+    expect(opcion).toBeChecked()
+    expect(sincronizarPendientesManualmente).toHaveBeenCalledOnce()
   })
 
-  it('espera offline y usa el mismo motor al recibir una reconexión en primer plano', async () => {
+  it('vuelve a leer la cola y envía un alta guardada durante la desconexión', async () => {
     const descriptor = Object.getOwnPropertyDescriptor(navigator, 'onLine')
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
     const payload = {
@@ -797,7 +803,7 @@ describe('Panel de animales', () => {
     vi.mocked(listarAnimales).mockResolvedValue(pagina([]))
     vi.mocked(listarPendientesAutorizados).mockResolvedValue({
       autorizacion: 'AUTORIZADA_ESCRITURA', contexto: null,
-      operaciones: [operacionLocal(payload)],
+      operaciones: [],
     })
     vi.mocked(sincronizarPendientesManualmente).mockResolvedValue({
       total: 0, sincronizadas: 0, confirmadasRemotamente: 0, fallidas: 0, ocupadas: 1,
@@ -813,6 +819,10 @@ describe('Panel de animales', () => {
     expect(await screen.findByText('Sin conexión. Esperando reconexión.')).toBeInTheDocument()
     expect(sincronizarPendientesManualmente).not.toHaveBeenCalled()
 
+    vi.mocked(listarPendientesAutorizados).mockResolvedValue({
+      autorizacion: 'AUTORIZADA_ESCRITURA', contexto: null,
+      operaciones: [operacionLocal(payload)],
+    })
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
     fireEvent(window, new Event('online'))
     await waitFor(() => expect(sincronizarPendientesManualmente).toHaveBeenCalledOnce())

@@ -22,13 +22,14 @@ export function errorCopiaOffline(error: unknown): string {
     switch (error.codigo) {
       case 'ESPERA': return 'Espera 30 segundos antes de volver a intentarlo.'
       case 'AUTORIZACION': return 'La autorización local venció, cambió o el reloj es inconsistente. Conéctate para verificar el acceso.'
-      case 'FRASE_O_COPIA': return 'La frase no coincide o la copia ya no se puede leer.'
+      case 'FRASE_O_COPIA': return 'El código o la frase no coincide, o la copia ya no se puede leer.'
       case 'FRASE_DEBIL': return 'Usa entre 24 y 256 caracteres y al menos cinco palabras elegidas al azar.'
       case 'CAMBIO_CONCURRENTE': return 'La copia cambió en otra pestaña. Vuelve a abrirla.'
       case 'NO_DISPONIBLE': return 'La copia privada ya no está disponible.'
+      case 'BLOQUEADA': return 'La copia está bloqueada. Introduce tu código o frase local.'
     }
   }
-  if (error instanceof ErrorCustodiaCola && error.codigo === 'FRASE') return 'La frase original no coincide. Las operaciones cifradas se conservaron.'
+  if (error instanceof ErrorCustodiaCola && error.codigo === 'FRASE') return 'El código o la frase original no coincide. Las operaciones cifradas se conservaron.'
   if (error instanceof ErrorCustodiaCola && error.codigo === 'BLOQUEADA') return 'La cola privada está bloqueada. Verifica el permiso de escritura con conexión.'
   if (error instanceof ErrorCustodiaCola && error.codigo === 'CAMBIO') return 'La cola cambió en otra pestaña. Vuelve a intentarlo.'
   return 'No se pudo acceder al almacenamiento local. Comprueba el espacio y los permisos del navegador.'
@@ -71,16 +72,22 @@ export function DesbloqueoOffline({ ambito }: { ambito?: string }) {
       if (e.key !== MARCA_CIERRE_PENDIENTE && e.key !== null) return
       if (bloqueoTrasSalidaOffline()) {
         setCierra(true)
+        custodiaCola.bloquear()
         bloquear('Conéctate para completar el cierre de sesión.')
       }
     }
     window.addEventListener('storage', alCambiarSalida)
     setCierra(bloqueoTrasSalidaOffline())
-    void bovedaFichas.perfiles().then(datos => {
-      if (!vigente) return
+    const actual = generacion.current
+    void bovedaFichas.perfiles().then(async datos => {
+      if (!vigente || actual !== generacion.current) return
       const visibles = ambito ? datos.filter(item => item.clave === ambito) : datos
       setPerfiles(visibles)
       setClavePerfil(visibles[0]?.clave ?? '')
+      if (ambito && !bloqueoTrasSalidaOffline()) {
+        const memoria = await bovedaFichas.abrirEnEstaPestana(ambito)
+        if (vigente && actual === generacion.current && !bloqueoTrasSalidaOffline()) setAcceso(memoria)
+      }
     }).catch(error => { if (vigente) setError(errorCopiaOffline(error)) })
       .finally(() => { if (vigente) setCargando(false) })
     return () => {
@@ -106,7 +113,6 @@ export function DesbloqueoOffline({ ambito }: { ambito?: string }) {
       window.clearInterval(comprobacion)
       document.removeEventListener('visibilitychange', comprobar)
       window.removeEventListener('pageshow', comprobar)
-      custodiaCola.bloquear(acceso.perfil)
     }
   }, [acceso])
 
@@ -191,12 +197,12 @@ export function DesbloqueoOffline({ ambito }: { ambito?: string }) {
           </details>}
         </>}
       </> : perfiles.length > 0 ? <form onSubmit={desbloquear}>
-        <p>Usa la frase configurada en este dispositivo. Recuperar la conexión es necesario para sincronizar.</p>
+        <p>Usa el código o la frase que guardaste al preparar este dispositivo. Necesitas conexión para sincronizar.</p>
         {perfiles.length > 1 && <label className="form-field">Copia preparada
           <select value={clavePerfil} onChange={e => { setClavePerfil(e.target.value); setFrase(''); setError('') }}>
             {perfiles.map((item, i) => <option key={item.clave} value={item.clave}>Copia {i + 1}</option>)}
           </select></label>}
-        <label className="form-field">Frase de acceso local
+        <label className="form-field">Código o frase de acceso local
           <input ref={campoFrase} type="password" autoComplete="off" maxLength={512} value={frase}
             onChange={e => setFrase(e.target.value)} required disabled={ocupado}/></label>
         <button className="button button-primary" disabled={ocupado || !frase}>{ocupado ? 'Desbloqueando…' : 'Desbloquear fichas'}</button>

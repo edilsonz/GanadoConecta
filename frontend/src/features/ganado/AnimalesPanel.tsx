@@ -334,11 +334,12 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       ganaderiaId: ganaderia.id,
       conectado: !navegadorSinConexion,
       hayPendientes: hayPendientesAutomaticos,
+      colaBloqueada: !offlinePreparado,
       puedeEscribir: acceso?.rol === 'PROPIETARIO' || acceso?.rol === 'EDITOR',
       sincronizacionManualEnCurso: sincronizando,
     })
   }, [acceso?.rol, ganaderia.id, hayPendientesAutomaticos, navegadorSinConexion,
-    sesion, sincronizando])
+    offlinePreparado, sesion, sincronizando])
 
   useEffect(() => () => controladorAutomatico.current?.destruir(), [])
 
@@ -353,6 +354,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       ganaderiaId: ganaderia.id,
       conectado: !navegadorSinConexion,
       hayPendientes: hayPendientesAutomaticos,
+      colaBloqueada: !offlinePreparado,
       puedeEscribir: acceso?.rol === 'PROPIETARIO' || acceso?.rol === 'EDITOR',
       sincronizacionManualEnCurso: sincronizando,
     })
@@ -411,7 +413,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   function prepararOffline() {
     if (!acceso || acceso.rol === 'LECTOR') return
     setAlta(null)
-    setMensaje('En «Preparar consulta sin conexión» selecciona las fichas y configura o introduce la frase local.')
+    setMensaje('En «Preparar consulta sin conexión» selecciona las fichas que necesitas.')
     requestAnimationFrame(() => {
       const destino = document.getElementById('preparar-copia-offline')
       destino?.scrollIntoView?.({ block: 'start' })
@@ -447,6 +449,8 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
       }
     }
     const dejar = observarCustodia(() => { void revisar() })
+    const alReconectar = () => { void revisar() }
+    window.addEventListener('online', alReconectar)
     void revisar(false)
     const revisarVigencia = window.setInterval(() => {
       void custodiaCola.material(ambito).catch(() => undefined)
@@ -454,6 +458,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     return () => {
       activo = false
       dejar()
+      window.removeEventListener('online', alReconectar)
       window.clearInterval(revisarVigencia)
       custodiaCola.bloquear(ambito)
     }
@@ -553,7 +558,6 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
   }
 
   useEffect(() => {
-    let activo = true
     setAcceso(null)
     setAnimales([])
     setEstadoListado('CARGANDO')
@@ -563,7 +567,6 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     setPendientesSanitarios([])
     setRevisionSanidadLocal(0)
     setModoSinConexion(false)
-    setOfflinePreparado(false)
     setSincronizando(false)
     setUltimaConfirmacion(undefined)
     setRevisionConflicto(undefined)
@@ -577,12 +580,21 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     setPendienteIncierto(null)
     setAnimalIdActual(null)
     setCargando(true)
+    return () => {
+      controlSincronizacion.current?.abort()
+      controlSincronizacion.current = null
+      sincronizacionEnCurso.current = false
+    }
+  }, [ganaderia.id, sesion.usuarioId])
 
+  useEffect(() => {
+    let activo = true
     async function cargar() {
       try {
         const contexto = await consultarAccesoGanaderia(ganaderia.id, sesion.accessToken)
         if (!activo) return
         setAcceso(contexto)
+        setModoSinConexion(false)
         try {
           const existente = await cargarPendientesLocales()
           if (contexto.rol === 'LECTOR' && existente.contexto && existente.contexto.rol !== 'LECTOR') {
@@ -593,10 +605,12 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
           if (activo) setMensaje('El acceso online funciona, pero el almacenamiento offline no está disponible en este dispositivo.')
         }
         try {
-          const pagina = await listarAnimales(ganaderia.id, sesion.accessToken)
-          if (!activo) return
+          const filtros = filtrosVigentes.current
+          const pagina = await (filtros ? listarAnimales(ganaderia.id, sesion.accessToken, undefined, filtros)
+            : listarAnimales(ganaderia.id, sesion.accessToken))
+          if (!activo || filtros !== filtrosVigentes.current) return
           setAnimales(pagina.items)
-          setCandidatos(pagina.items)
+          if (!filtros) setCandidatos(pagina.items)
           setCursor(pagina.siguienteCursor)
           setEstadoListado('LISTO')
         } catch (error) {
@@ -647,9 +661,6 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
     void cargar()
     return () => {
       activo = false
-      controlSincronizacion.current?.abort()
-      controlSincronizacion.current = null
-      sincronizacionEnCurso.current = false
     }
   }, [ganaderia.id, sesion.accessToken, sesion.usuarioId, onSesionInvalida])
 
@@ -1058,7 +1069,7 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
           <div className="animals-list-column" aria-busy={actualizandoLista}>
             {enGanado && <CentroPreparacionOffline key={sesion.usuarioId + ':' + ganaderia.id}
               usuarioId={sesion.usuarioId} ganaderiaId={ganaderia.id} ganaderiaNombre={ganaderia.nombre} accessToken={sesion.accessToken}
-              sinConexion={navegadorSinConexion || modoSinConexion} filtros={filtrosVigentes.current}
+              sinConexion={navegadorSinConexion || modoSinConexion} puedeEscribir={puedeRegistrar}
               onSesionInvalida={onSesionInvalida} onAccesoPerdido={() => aplicarFallo(new ErrorAnimal('permiso'))}/>}
             {!navegadorSinConexion && <><div className="animals-list-heading">
               <h4>Animales registrados</h4>
@@ -1153,20 +1164,20 @@ export function AnimalesPanel({ ganaderia, sesion, onSesionInvalida,
                     return total > 0 && <li key={estado}><strong>{total}</strong> {etiqueta.toLocaleLowerCase('es-PE')}</li>
                   })}
                 </ul>}
-                {pendientesBloqueados > 0 && <p role="status">{pendientesBloqueados} pendientes protegidos u ocultos. Desbloquea la cola con tu frase local.</p>}
+                {pendientesBloqueados > 0 && <p role="status">{pendientesBloqueados} pendientes protegidos u ocultos. Desbloquea la cola con tu código o frase local.</p>}
                 <p>Desactivar el envío automático pausa nuevos envíos. Una solicitud que ya salió puede haber sido aplicada.</p>
               </div>
               <label className="automatic-sync-toggle">
                 <input type="checkbox" checked={sincronizacionAutomaticaActiva}
-                  disabled={!puedeRegistrar || !offlinePreparado}
+                  disabled={!sincronizacionAutomaticaActiva && (!puedeRegistrar || !offlinePreparado)}
                   onChange={event => cambiarSincronizacionAutomatica(event.target.checked)} />
                 Sincronización automática al recuperar conexión
               </label>
               <p className={`automatic-sync-state state-${estadoSincronizacionAutomatica.tipo.toLowerCase()}`}
                 role="status">
-                {puedeRegistrar
-                  ? textoEstadoAutomatico(estadoSincronizacionAutomatica)
-                  : 'No disponible para el rol lector.'}
+                {!puedeRegistrar ? 'No disponible para el rol lector.'
+                  : !offlinePreparado ? 'Prepara las fichas o desbloquea la cola privada para activar el envío automático.'
+                  : textoEstadoAutomatico(estadoSincronizacionAutomatica)}
               </p>
             </section>
             {totalPendientesVisibles > 0 && (

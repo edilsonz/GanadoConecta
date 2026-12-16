@@ -7,13 +7,16 @@ import { tmpdir } from 'node:os'
 import { abrirChrome, campo, esperarElemento, hasta, literal, pulsar } from './chrome.mjs'
 
 assert.equal(process.env.GC_E2E_ETAPA6_AISLADO, 'true')
-const origen = 'https://127.0.0.1:15195'
+const origen = process.env.GC_E2E_ORIGEN_OFFLINE ?? 'https://127.0.0.1:15195'
+assert.match(origen, /^https:\/\/127\.0\.0\.1:\d+$/)
+const fichas30 = process.env.GC_E2E_FICHAS_30 === 'true'
 const interrupcion = process.env.GC_E2E_ETAPA6_INTERRUPCION === 'true'
 const final = process.env.GC_E2E_ETAPA6_FINAL === 'true'
 const tardia = process.env.GC_E2E_ETAPA6_TARDIA === 'true'
 const cuotaReal = process.env.GC_E2E_ETAPA6_CUOTA === 'true'
 const rotacionConcurrente = process.env.GC_E2E_ETAPA6_ROTACION === 'true'
-const destino = resolve('.cache/etapa6-local', final || tardia || cuotaReal || rotacionConcurrente ? 'evidencia-validacion-final' : interrupcion ? 'evidencia-interrupcion' : 'evidencia-cierre')
+const destino = fichas30 ? resolve('.cache/offline-validacion-local')
+  : resolve('.cache/etapa6-local', final || tardia || cuotaReal || rotacionConcurrente ? 'evidencia-validacion-final' : interrupcion ? 'evidencia-interrupcion' : 'evidencia-cierre')
 await mkdir(destino, { recursive: true })
 const perfil = await mkdtemp(join(tmpdir(), 'ganadoconecta-etapa6-seguro-'))
 const certificado = process.env.GC_E2E_CERT
@@ -26,7 +29,7 @@ const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', dateS
 const correo = 'cierre-offline-' + randomBytes(8).toString('hex') + '@example.invalid'
 const clave = randomBytes(24).toString('base64url')
 const palabraAleatoria = () => Array.from({ length: 6 }, () => randomBytes(4).toString('hex')).join(' ')
-const frase = palabraAleatoria()
+let frase
 const fraseNueva = palabraAleatoria()
 const ganaderiaId = randomUUID()
 const ganaderia = 'Finca sintética de cierre ' + ganaderiaId.slice(0,8)
@@ -169,10 +172,88 @@ async function prepararEditor(nombre = nombreConfirmado) {
   await boton('Seleccionar fichas', '.gc-copia-offline')
   await pulsar(p, '.gc-copia-opcion', nombre)
   await pulsar(p, '.gc-copia-opcion', 'Este es un dispositivo de confianza')
-  await guardar(frase, '.gc-copia-offline input[type=password]')
-  await campo(p, 'input', frase, '.gc-copia-offline label:has(input[type=password]):last-of-type')
+  await aceptarCodigoGenerado()
   await boton('Guardar fichas sin conexión','.gc-copia-offline')
   await esperarElemento(p, '.gc-copia-offline', 'Copia privada preparada')
+}
+
+async function aceptarCodigoGenerado() {
+  frase = await p.evaluar("document.querySelector('.gc-copia-offline code[aria-label]')?.textContent")
+  assert.match(frase, /^[a-f0-9]{8}(?:-[a-f0-9]{8}){4}$/)
+  await pulsar(p, '.gc-copia-opcion', 'Ya guardé el código local')
+}
+
+async function comprobarFichas30() {
+  await api('/api/v1/ganaderias', { id: ganaderiaId, nombre: ganaderia }, 201)
+  for (let i = 0; i < 30; i++) {
+    await api(fichas, alta(randomUUID(), i === 0 ? nombreConfirmado : `Ficha sintética ${i}`), 201)
+  }
+  await p.cdp('Page.reload', {})
+  await pulsar(p, '.farm-option', ganaderia)
+  await boton('Mi ganado', '.producer-sidebar')
+  await esperarElemento(p, '.animals-list-heading', '20 cargados')
+  assert.equal(await p.evaluar("document.querySelector('.automatic-sync-toggle input').disabled"), true)
+  await esperarElemento(p, '.automatic-sync-state', 'Prepara las fichas o desbloquea la cola privada')
+  await guardar('Filtro sin coincidencias', '.ficha-filtros input[type=search]')
+  await boton('Aplicar filtros', '.ficha-filtros')
+  await esperarElemento(p, '.animals-empty')
+  await hasta(() => p.evaluar("navigator.serviceWorker?.controller?.state === 'activated'"), 'Service Worker sin control')
+  await boton('Seleccionar fichas', '.gc-copia-offline')
+  await esperarElemento(p, '.gc-copia-offline legend', 'Fichas disponibles (30)')
+  assert.equal(await p.evaluar("document.querySelector('.gc-copia-offline button[type=submit]').disabled"), true)
+  await esperarElemento(p, '#requisitos-copia-offline', 'Selecciona al menos una ficha')
+  await boton('Seleccionar todas', '.gc-copia-offline')
+  await pulsar(p, '.gc-copia-opcion', 'Este es un dispositivo de confianza')
+  await aceptarCodigoGenerado()
+  await boton('Guardar fichas sin conexión', '.gc-copia-offline')
+  await esperarElemento(p, '.gc-copia-offline', '30 fichas guardadas')
+  await boton('Volver a preparar fichas', '.gc-copia-offline')
+  await esperarElemento(p, '.gc-copia-offline', 'La copia está desbloqueada en esta pestaña.')
+  await boton('Cancelar', '.gc-copia-offline')
+  assert.equal(await p.evaluar("document.querySelector('.automatic-sync-toggle input').disabled"), false)
+  await pulsar(p, '.automatic-sync-toggle', 'Sincronización automática')
+  assert.equal(await p.evaluar("document.querySelector('.automatic-sync-toggle input').checked"), true)
+  await red(true)
+  await esperarElemento(p, '.gc-desbloqueo-offline h4', 'Fichas disponibles')
+  await boton(nombreConfirmado, '.gc-copia-fichas')
+  await esperarElemento(p, '.gc-desbloqueo-offline h5', nombreConfirmado)
+  assert.equal(await p.evaluar("document.querySelectorAll('.gc-copia-fichas li').length"), 30)
+  await pulsar(p, 'summary', 'Registrar bovino sin conexión', '.gc-desbloqueo-offline')
+  const formulario = '[aria-label="Alta provisional tras desbloqueo"]'
+  await campo(p, 'select', 'HEMBRA', formulario)
+  await campo(p, 'input', nombreFrio, formulario)
+  await boton('Guardar alta provisional', formulario)
+  await esperarElemento(p, '[aria-label="Pendientes locales cifrados"]', nombreFrio)
+  const [original] = (await tabla('operacionesPendientes')).filas
+  assert.ok(original.estado === 'PENDIENTE' && original.sobre > 16 && !original.claro)
+  await red(false)
+  await hasta(async () => (await tabla('operacionesPendientes')).filas
+    .some(r => r.operationId === original.operationId && r.animalId === original.animalId
+      && r.estado === 'SINCRONIZADO' && r.recibo > 16 && !r.claro), 'No llegó el recibo del envío automático', 25_000)
+  assert.equal((await api(fichas + '?limit=50')).items.filter(a => a.animalId === original.animalId).length, 1)
+  await red(true)
+  await esperarElemento(p, '.gc-desbloqueo-offline h4', 'Fichas disponibles')
+  await pulsar(p, 'summary', 'Registrar bovino sin conexión', '.gc-desbloqueo-offline')
+  await campo(p, 'select', 'MACHO', formulario)
+  const altaPorEnviar = 'Alta conservada al cerrar Chrome'
+  await campo(p, 'input', altaPorEnviar, formulario)
+  await boton('Guardar alta provisional', formulario)
+  await esperarElemento(p, '[aria-label="Pendientes locales cifrados"]', altaPorEnviar)
+  const antesDeCerrar = (await tabla('operacionesPendientes')).filas.find(r => r.estado === 'PENDIENTE')
+  assert.ok(antesDeCerrar && antesDeCerrar.sobre > 16 && !antesDeCerrar.claro)
+  await chrome.cerrar()
+  chrome = await abrir()
+  p = await chrome.pagina({ ancho: 390, alto: 900, movil: true })
+  await red(true)
+  await p.abrir(origen + '/')
+  await esperarElemento(p, '.gc-desbloqueo-offline input[type=password]')
+  await guardar(frase, '.gc-desbloqueo-offline input[type=password]')
+  await boton('Desbloquear fichas', '.gc-desbloqueo-offline')
+  await esperarElemento(p, '.gc-desbloqueo-offline h4', 'Fichas disponibles')
+  assert.equal(await p.evaluar("document.querySelectorAll('.gc-copia-fichas li').length"), 30)
+  await esperarElemento(p, '[aria-label="Pendientes locales cifrados"]', altaPorEnviar)
+  assert.deepEqual((await tabla('operacionesPendientes')).filas.find(r => r.estado === 'PENDIENTE'), antesDeCerrar)
+  resultados.push('Chrome HTTPS con PostgreSQL: 30 fichas pese al filtro, preparación cifrada, consulta sin red, envío automático único con recibo cifrado y cierre y reapertura sin conexión con un pendiente intacto.')
 }
 
 async function comprobarPermisos() {
@@ -409,7 +490,7 @@ async function comprobarRotacionConcurrente() {
     await boton('Desbloquear fichas','.gc-desbloqueo-offline')
   }
   async function rotar(nueva) {
-    await boton('Cambiar frase local','.gc-copia-offline')
+    await boton('Cambiar clave local','.gc-copia-offline')
     for (const [i, valor] of [frase,nueva,nueva].entries()) {
       await campo(p,'input',valor,'.gc-copia-offline label:has(input[type=password]):nth-of-type('+(i+1)+')')
     }
@@ -456,7 +537,7 @@ async function comprobarRotacionConcurrente() {
   const reabierta = await abrirFrio()
   try {
     await abrirFrase(otraFrase)
-    await esperarElemento(p,'.gc-desbloqueo-offline [role=alert]','La frase no coincide')
+    await esperarElemento(p,'.gc-desbloqueo-offline [role=alert]','El código o la frase no coincide')
     await abrirFrase(fraseNueva)
     await esperarElemento(p,'[aria-label="Pendientes locales cifrados"]',altaLocal)
     assert.deepEqual((await tabla('operacionesPendientes')).filas,pendienteAntes)
@@ -567,7 +648,7 @@ async function comprobarFinal() {
     try {
       await abrirGanado()
       await p.evaluar("(() => { const derivar=crypto.subtle.deriveKey.bind(crypto.subtle); crypto.subtle.deriveKey=(...args)=>{window.rotacionPausada=args[0].iterations;return new Promise(() => {})} })()")
-      await boton('Cambiar frase local','.gc-copia-offline')
+      await boton('Cambiar clave local','.gc-copia-offline')
       await campoFrase('nth-of-type(1)',frase)
       await campoFrase('nth-of-type(2)',fraseNueva)
       await campoFrase('nth-of-type(3)',fraseNueva)
@@ -590,9 +671,9 @@ async function comprobarFinal() {
 
   await paso('Accesibilidad de preparación, cola y rotación',async () => {
     await esperarElemento(p,'.gc-copia-offline [role=status]','Cola privada abierta')
-    await boton('Cambiar frase local','.gc-copia-offline')
+    await boton('Cambiar clave local','.gc-copia-offline')
     const controles = await p.evaluar("[...document.querySelectorAll('.gc-copia-offline input[type=password]')].map(e=>e.labels[0]?.textContent.trim())")
-    assert.deepEqual(controles,['Frase anterior','Nueva frase local','Confirmar nueva frase'])
+    assert.deepEqual(controles,['Código o frase anterior','Nueva frase local','Confirmar nueva frase'])
     await p.evaluar("document.querySelector('.gc-copia-offline input[type=password]').focus()")
     await p.cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9})
     await p.cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9})
@@ -820,7 +901,7 @@ async function comprobarFinal() {
 let recorridoCompleto = false
 try {
   await instrumentar()
-  if (probarActualizacion || permisos || compositor || interrupcion || final || tardia || cuotaReal || rotacionConcurrente) {
+  if (fichas30 || probarActualizacion || permisos || compositor || interrupcion || final || tardia || cuotaReal || rotacionConcurrente) {
     await p.abrir(origen + '/')
     await hasta(() => p.evaluar("typeof window.solicitarPrueba === 'function'"), 'La portada no cargó')
     await api('/api/v1/auth/registro', { correo, contrasena: clave }, 201)
@@ -834,7 +915,8 @@ try {
   await esperarElemento(p, '#register-title', 'Cuenta creada correctamente')
   }
   await entrar()
-  if (rotacionConcurrente) await comprobarRotacionConcurrente()
+  if (fichas30) await comprobarFichas30()
+  else if (rotacionConcurrente) await comprobarRotacionConcurrente()
   else if (cuotaReal) await comprobarCuotaReal()
   else if (tardia) await comprobarRenovacionTardia()
   else if (final) await comprobarFinal()
@@ -890,8 +972,7 @@ try {
   await boton('Seleccionar fichas', '.gc-copia-offline')
   await pulsar(p, '.gc-copia-opcion', nombreConfirmado)
   await pulsar(p, '.gc-copia-opcion', 'Este es un dispositivo de confianza')
-  await guardar(frase, '.gc-copia-offline input[type=password]')
-  await campo(p, 'input', frase, '.gc-copia-offline label:has(input[type=password]):last-of-type')
+  await aceptarCodigoGenerado()
   await boton('Guardar fichas sin conexión', '.gc-copia-offline')
   await esperarElemento(p, '.gc-copia-offline', 'Copia privada preparada')
   const migrada = await tabla('operacionesPendientes')
@@ -908,7 +989,7 @@ try {
   await capturar('02-recibo-exacto', '.animals-notice')
   resultados.push('Recibo original por API contra PostgreSQL, recibo local cifrado, sin nueva alta')
 
-  await boton('Cambiar frase local','.gc-copia-offline')
+  await boton('Cambiar clave local','.gc-copia-offline')
   await campo(p, 'input', frase, '.gc-copia-offline label:has(input[type=password]):nth-of-type(1)')
   await campo(p, 'input', fraseNueva, '.gc-copia-offline label:has(input[type=password]):nth-of-type(2)')
   await campo(p, 'input', fraseNueva, '.gc-copia-offline label:has(input[type=password]):nth-of-type(3)')
@@ -922,10 +1003,10 @@ try {
   await p.abrir(origen + '/')
   await esperarElemento(p, '.gc-desbloqueo-offline input[type=password]')
   await p.evaluar("document.querySelector('.gc-desbloqueo-offline input[type=password]').focus()")
-  assert.equal(await p.evaluar("document.activeElement?.labels?.[0]?.textContent.trim()"), 'Frase de acceso local')
+  assert.equal(await p.evaluar("document.activeElement?.labels?.[0]?.textContent.trim()"), 'Código o frase de acceso local')
   await guardar(frase, '.gc-desbloqueo-offline input[type=password]')
   await boton('Desbloquear fichas', '.gc-desbloqueo-offline')
-  await esperarElemento(p, '.gc-desbloqueo-offline [role=alert]', 'La frase no coincide')
+  await esperarElemento(p, '.gc-desbloqueo-offline [role=alert]', 'El código o la frase no coincide')
   await guardar(fraseNueva, '.gc-desbloqueo-offline input[type=password]')
   await boton('Desbloquear fichas', '.gc-desbloqueo-offline')
   await esperarElemento(p, '.gc-desbloqueo-offline h4', 'Fichas disponibles')
